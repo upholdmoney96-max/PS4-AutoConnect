@@ -93,7 +93,8 @@ ChiakiImportResult config_try_import_chiaki_json(
     json_object_object_add(cfg, "rp_key", json_object_new_string(rp_key));
     json_object_object_add(cfg, "rp_key_type", json_object_new_int(key_type));
     json_object_object_add(cfg, "ps5_mac", json_object_new_string(server_mac));
-    if (!json_object_object_get_ex(cfg, "wakeup", NULL))
+    struct json_object *wakeup_existing = NULL;
+    if (!json_object_object_get_ex(cfg, "wakeup", &wakeup_existing))
         json_object_object_add(cfg, "wakeup", json_object_new_boolean(TRUE));
 
     int write_result = json_object_to_file_ext(
