@@ -80,7 +80,7 @@ jobs:
                 android:text="@string/home_find_on_network"
                 android:contentDescription="@string/home_find_on_network" />'''
           patched, count = re.subn(
-              r'<ImageView\\b(?=[^>]*android:id="@\\+id/findButton")[^>]*/>',
+              r'<ImageView\b(?=[^>]*android:id="@\+id/findButton")[^>]*/>',
               replacement,
               s,
               count=1,
