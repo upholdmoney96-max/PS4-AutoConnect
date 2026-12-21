@@ -52,18 +52,80 @@ jobs:
           test -f chiaki-ng/android/gradlew
           test -f chiaki-ng/android/app/build.gradle
 
-      - name: Make network discovery visible on the main screen
+      - name: Show network discovery in Portuguese
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("chiaki-ng/android/app/src/main/res/menu/main.xml")
-          s = p.read_text()
+          menu = Path("chiaki-ng/android/app/src/main/res/menu/main.xml")
+          s = menu.read_text()
           old = 'app:showAsAction="ifRoom"'
           new = 'app:showAsAction="always|withText"'
           if old not in s:
               raise SystemExit("Discovery menu item not found; refusing to patch")
-          p.write_text(s.replace(old, new, 1))
-          print("Main-screen network discovery action is always visible")
+          menu.write_text(s.replace(old, new, 1))
+
+          pt = Path("chiaki-ng/android/app/src/main/res/values-pt-rBR")
+          pt.mkdir(parents=True, exist_ok=True)
+          (pt / "strings.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="action_discover">Localizar console</string>
+              <string name="action_settings">Configurações</string>
+              <string name="title_settings">Configurações</string>
+              <string name="title_regist">Registrar console</string>
+              <string name="action_register">Registrar console</string>
+              <string name="action_add_manual">Adicionar console manualmente</string>
+              <string name="action_regist">Registrar</string>
+              <string name="action_reconnect">Reconectar</string>
+              <string name="action_wakeup">Ativar</string>
+              <string name="action_quit_session">Encerrar</string>
+              <string name="action_psn_sign_in">Entrar</string>
+              <string name="action_psn_sign_out">Sair</string>
+              <string name="title_psn_login">Entrar na PSN</string>
+              <string name="action_psn_login">Entrar com a PSN</string>
+              <string name="home_title">Consoles</string>
+              <string name="home_find_on_network">Localizar na rede</string>
+              <string name="home_find_on_network_on">Procurando consoles nesta rede. Toque para parar</string>
+              <string name="home_find_on_network_off">Busca na rede desativada. Toque para ativar</string>
+              <string name="home_add_console">Adicionar console</string>
+              <string name="home_settings">Configurações</string>
+              <string name="home_empty_title">Nenhum console encontrado</string>
+              <string name="home_empty_body">Entre na PSN para ver os consoles da sua conta ou ative a busca na rede para localizar consoles em casa.</string>
+              <string name="action_play">Jogar</string>
+              <string name="action_wake_and_play">Ativar e jogar</string>
+              <string name="action_register_and_play">Registrar e jogar</string>
+              <string name="action_register_short">Registrar</string>
+              <string name="action_connect_short">Conectar</string>
+              <string name="add_console_title">Adicionar console</string>
+              <string name="add_console_psn">Entre na PSN para localizar os consoles da sua conta, sem PIN</string>
+              <string name="add_console_register">Registrar com PIN um console desta rede</string>
+              <string name="add_console_manual">Adicionar pelo endereço IP ou nome do dispositivo</string>
+              <string name="settings_category_consoles">Consoles</string>
+              <string name="settings_category_psn">Conta PSN</string>
+              <string name="settings_category_stream">Transmissão</string>
+              <string name="settings_category_picture">Imagem</string>
+              <string name="settings_category_controller">Controle</string>
+              <string name="settings_category_look">Aparência</string>
+              <string name="settings_category_help">Ajuda e registros</string>
+              <string name="settings_back">Voltar</string>
+              <string name="settings_registered_title">Consoles registrados</string>
+              <string name="settings_find_title">Localizar consoles nesta rede</string>
+              <string name="settings_find_summary">Procurar consoles na rede Wi-Fi atual</string>
+              <string name="settings_add_manual_title">Adicionar console por endereço</string>
+              <string name="settings_add_manual_summary">Informe o endereço IP ou nome do console</string>
+              <string name="settings_psn_consoles_loading">Buscando seus consoles…</string>
+              <string name="settings_psn_consoles_none">Nenhum console com Uso remoto nesta conta</string>
+              <string name="settings_resolution_summary">Uma resolução maior oferece imagem mais nítida e exige conexão mais rápida</string>
+              <string name="settings_fps_title">Taxa de quadros</string>
+              <string name="settings_leave_title">Ao sair de um jogo</string>
+              <string name="settings_leave_summary">Colocar o console em repouso, mantê-lo ligado ou perguntar</string>
+              <string name="settings_logs_title">Registros da sessão</string>
+              <string name="settings_export_title">Exportar configurações</string>
+              <string name="settings_import_title">Importar configurações</string>
+              <string name="stream_leave">Sair</string>
+              <string name="connect_cancel_hint">Voltar para cancelar</string>
+          </resources>
+          """, encoding="utf-8")
+          print("Discovery action and primary interface strings translated to Brazilian Portuguese")
           PY
 
       - name: Build Android APK
