@@ -157,6 +157,22 @@ jobs:
           print("Applied PT-BR labels and set webOS package version 0.2.0")
           PY
 
+      - name: Add native chiaki-settings.json import
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("chiaki-lg/src/ui.c")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("chiaki-ng-Default.ini", "chiaki-settings.json")
+          s = s.replace("Import chiaki-ng settings", "Import Chiaki settings JSON")
+          s = s.replace("chiaki-ng INI", "Chiaki JSON / INI")
+          p.write_text(s, encoding="utf-8")
+          PY
+          python3 .github/scripts/patch-chiaki-json-import.py
+          grep -n "config_try_import_chiaki_json" chiaki-lg/src/config_import.c chiaki-lg/src/ui.c
+
       - name: Build IPK
         shell: bash
         run: |
