@@ -143,7 +143,8 @@ jobs:
               m = m.replace("import com.metallic.chiaki.lib.DiscoveryHost", "import com.metallic.chiaki.lib.DiscoveryHost\nimport com.metallic.chiaki.lib.PsnDevice", 1)
           t = "\t"
           old_start = m.index("\t\telse if(viewModel.psnDeviceNamed(host.name)?.takeIf { host.isPS5 } != null)")
-          old_end = m.index("\n\t\t}", old_start) + len("\n\t\t}")
+          old_else = m.index("\n\t\telse\n\t\t{", old_start)
+          old_end = m.index("\n\t\t}", old_else + 1) + len("\n\t\t}")
           new_route = "\n".join([
               t*2 + "else",
               t*2 + "{",
