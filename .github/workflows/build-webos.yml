@@ -19,7 +19,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 python3-pip npm unzip
+          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 python3-pip unzip
 
       - name: Install pinned webOS SDK
         shell: bash
@@ -55,18 +55,31 @@ jobs:
           set -euxo pipefail
           node --version
           npm --version
-          sudo npm install --global @webos-tools/cli
+          npm install --global @webos-tools/cli
+          NODE22_BIN="$(dirname "$(command -v node)")"
+          echo "NODE22_BIN=$NODE22_BIN" >> "$GITHUB_ENV"
+          export PATH="$NODE22_BIN:$PATH"
+          command -v node
+          node --version
           ares-package --version
 
       - name: Fetch Chiaki-LG and Chiaki-NG sources
+        shell: bash
         run: |
+          set -euxo pipefail
           git clone --depth 1 https://github.com/TacticalBill/chiaki-lg.git chiaki-lg
           git clone --depth 1 --recurse-submodules https://github.com/streetpea/chiaki-ng.git chiaki-ng
+          # Upstream build script prepends /usr/bin before PATH, which selects
+          # Ubuntu's legacy Node 12 for ares-package. Keep setup-node's Node 22 first.
+          sed -i 's|export PATH="/usr/bin:/usr/local/bin:$PATH".*|export PATH="${NODE22_BIN}:/usr/local/bin:/usr/bin:$PATH"|' chiaki-lg/build-webos.sh
+          grep -n 'export PATH=' chiaki-lg/build-webos.sh
 
       - name: Build IPK
         shell: bash
         run: |
           set -euxo pipefail
+          export PATH="$NODE22_BIN:/usr/local/bin:/usr/bin:$PATH"
+          node --version
           cd chiaki-lg
           ./build-webos.sh "$GITHUB_WORKSPACE/chiaki-ng" 2>&1 | tee "$GITHUB_WORKSPACE/build-webos.log"
           shopt -s nullglob
