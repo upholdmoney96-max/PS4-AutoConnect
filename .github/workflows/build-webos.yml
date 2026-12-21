@@ -87,6 +87,77 @@ jobs:
           grep -n 'export PATH=' chiaki-lg/build-webos.sh
           grep -n -A8 'Building miniupnpc' chiaki-lg/build-webos.sh
 
+      - name: Apply Brazilian Portuguese interface and app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+
+          ui = Path("chiaki-lg/src/ui.c")
+          s = ui.read_text(encoding="utf-8")
+          replacements = {
+              "PS5 Remote Play for webOS": "Remote Play PS4 / PS5 para webOS",
+              "Ready to connect": "PRONTO PARA CONECTAR",
+              "Setup required": "CONFIGURACAO NECESSARIA",
+              "GET KEYS": "OBTER CHAVES",
+              "PS5 IP": "IP DO CONSOLE",
+              "CONNECT": "CONECTAR",
+              "Import chiaki-ng settings": "IMPORTAR CONFIGURACOES CHIAKI-NG",
+              "On your PC:": "NO COMPUTADOR:",
+              "Open chiaki-ng on computer": "Abra o chiaki-ng no computador",
+              "Settings -> Config -> Export Settings To File": "Configuracoes -> Exportar configuracoes para arquivo",
+              "Save chiaki-ng-Default.ini": "Salve chiaki-ng-Default.ini",
+              "Copy to the TV via ADB:": "COPIE PARA A TV PELO ADB:",
+              "Or use WebOS Dev Manager for copying file to:": "Ou use o webOS Dev Manager para copiar o arquivo para:",
+              "Then on this screen:": "NESTA TELA:",
+              "Enter your PS5 IP address": "INFORME O IP DO CONSOLE",
+              "Find it on your PS5:": "ENCONTRE O IP NO CONSOLE:",
+              "Connection Status": "Status da conexao",
+              "View Connection Status": "Ver status da conexao",
+              "Look for  IP Address:": "Procure o endereco IP:",
+              "Registration keys: OK": "CHAVES DE REGISTRO: OK",
+              "Just need a valid IP to connect.": "Agora informe um IP valido para conectar.",
+              "Ready to stream": "PRONTO PARA TRANSMITIR",
+              "PS5 IP address:     %s": "IP DO CONSOLE:     %s",
+              "Press  Connect  to begin streaming.": "Selecione CONECTAR para iniciar a transmissao.",
+              "If wakeup is configured the PS5 will": "Se a ativacao estiver configurada, o console",
+              "wake automatically from rest mode.": "sera ativado automaticamente do modo de repouso.",
+              "PS5 IP ADDRESS": "IP DO CONSOLE",
+              "ENTER IP  (arrows + OK)": "INFORME O IP (setas + OK)",
+              "Enter a PS5 IP address above,": "Informe acima o IP do console,",
+              "then press Import Config to load": "depois selecione Importar config. para carregar",
+              "your registration keys.": "suas chaves de registro.",
+              "IP looks good. If you have copied": "IP valido. Se voce copiou",
+              "chiaki-ng-Default.ini to the TV,": "chiaki-ng-Default.ini para a TV,",
+              "press  Import Config  to continue.": "selecione IMPORTAR CONFIG. para continuar.",
+              "Keys imported. Enter the PS5 IP": "Chaves importadas. Informe o IP",
+              "address above, then press Connect.": "acima e selecione CONECTAR.",
+              "Streaming Options": "OPCOES DE TRANSMISSAO",
+              "Saved to config.json": "Salvo em config.json",
+              "VIDEO": "VIDEO",
+              "SESSION": "SESSAO",
+              "PS5 Mode": "Modo PS5",
+              "Settings": "Configuracoes",
+              "Please wait": "Aguarde",
+              "Connect": "Conectar",
+              "Import Config": "Importar config.",
+              "Return": "Voltar",
+          }
+          for before, after in replacements.items():
+              s = s.replace(before, after)
+          ui.write_text(s, encoding="utf-8")
+
+          info = Path("chiaki-lg/packaging/appinfo.json")
+          data = json.loads(info.read_text(encoding="utf-8"))
+          data["title"] = "PS4 AutoConnect"
+          data["appDescription"] = "Remote Play para PS4 e PS5 em portugues"
+          data["version"] = "0.2.0"
+          info.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print("Applied PT-BR labels and set webOS package version 0.2.0")
+          PY
+
       - name: Build IPK
         shell: bash
         run: |
