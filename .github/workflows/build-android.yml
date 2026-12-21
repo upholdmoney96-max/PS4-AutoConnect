@@ -75,9 +75,9 @@ jobs:
           # Enable the existing PSN Remote Play registration flow for PS4 and PS5.
           jni = Path("chiaki-ng/android/app/src/main/cpp/chiaki-jni.c")
           js = jni.read_text(encoding="utf-8")
-          start = js.index("\\tChiakiHolepunchDeviceInfo *devices = NULL;")
-          end_marker = "\\n\\t\\tchiaki_holepunch_free_device_list(&devices);"
-          end = js.index(end_marker, start) + len(end_marker)
+          start = js.index("ChiakiHolepunchDeviceInfo *devices = NULL;")
+          end_text = "chiaki_holepunch_free_device_list(&devices);"
+          end = js.index(end_text, start) + len(end_text)
           new_lines = [
               "    ChiakiHolepunchDeviceInfo *devices_ps4 = NULL, *devices_ps5 = NULL;",
               "    size_t count_ps4 = 0, count_ps5 = 0;",
@@ -102,7 +102,7 @@ jobs:
               "                    snprintf(duid_hex + 2 * j, 3, \"%02x\", devices[i].device_uid[j]);",
               "                char name[sizeof(devices[i].device_name) + 1];",
               "                memcpy(name, devices[i].device_name, sizeof(devices[i].device_name));",
-              "                name[sizeof(devices[i].device_name)] = '\\\\0';",
+              "                name[sizeof(devices[i].device_name)] = 0;",
               "                jobject device = E->NewObject(env, device_class, device_ctor,",
               "                        jnistr_from_ascii(env, name), E->NewStringUTF(env, duid_hex),",
               "                        (jboolean)(devices[i].type == CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5),",
@@ -116,7 +116,7 @@ jobs:
               "    chiaki_holepunch_free_device_list(&devices_ps4);",
               "    chiaki_holepunch_free_device_list(&devices_ps5);"
           ]
-          js = js[:start] + "\\n".join(new_lines) + js[end:]
+          js = js[:start] + "\n".join(new_lines) + js[end:]
           jni.write_text(js, encoding="utf-8")
 
           account = Path("chiaki-ng/android/app/src/main/java/com/metallic/chiaki/common/PsnAccount.kt")
