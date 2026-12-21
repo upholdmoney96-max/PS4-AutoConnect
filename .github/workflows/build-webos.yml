@@ -147,7 +147,8 @@ jobs:
           for before, after in replacements.items():
               s = s.replace(before, after)
           # Reuse credentials already stored on the TV before asking for an external INI.
-          marker = "                    } else if (!editing && focus == 13) {\\n                        /* Import Config */"
+          marker = """                    } else if (!editing && focus == 13) {
+                        /* Import Config */"""
           replacement = """                    } else if (!editing && focus == 13) {
                         /* Reuse valid registration keys already saved on this TV. */
                         if (ui_has_keys(cfg)) {
