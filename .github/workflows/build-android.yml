@@ -57,6 +57,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
+          import re
 
           root = Path("chiaki-ng/android/app/src/main")
           menu = root / "res/menu/main.xml"
@@ -68,23 +69,26 @@ jobs:
           # Make the network discovery action visibly labeled on every home style.
           layout = root / "res/layout/home_console_home.xml"
           s = layout.read_text(encoding="utf-8")
-          old = '''            <ImageView
-                android:id="@+id/findButton"
-                style="@style/ConsoleHome.IconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:src="@drawable/ic_look_find" />'''
-          new = '''            <TextView
+          replacement = '''            <TextView
                 android:id="@+id/findButton"
                 style="@style/ConsoleHome.Pill.Glass"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:drawableStart="@drawable/ic_look_find"
+                android:drawablePadding="8dp"
+                android:drawableTint="@color/ch_lumen"
                 android:text="@string/home_find_on_network"
                 android:contentDescription="@string/home_find_on_network" />'''
-          if old not in s:
-              raise SystemExit("Console Home discovery button layout not found; refusing to patch")
-          layout.write_text(s.replace(old, new, 1), encoding="utf-8")
+          patched, count = re.subn(
+              r'<ImageView\\b(?=[^>]*android:id="@\\+id/findButton")[^>]*/>',
+              replacement,
+              s,
+              count=1,
+              flags=re.S
+          )
+          if count != 1:
+              raise SystemExit("Expected exactly one findButton ImageView; found %d" % count)
+          layout.write_text(patched, encoding="utf-8")
 
           translations = {
             "title_settings":"Configurações","alert_message_standby_wakeup":"O console está em modo de repouso. Deseja enviar um comando para ativá-lo antes de conectar?","alert_message_session_quit":"A sessão foi encerrada: %s","alert_message_session_create_error":"Não foi possível iniciar a sessão: %s","alert_message_login_pin_request":"PIN de acesso:","alert_message_login_pin_request_incorrect":"O PIN informado está incorreto!\\nPIN de acesso:",
