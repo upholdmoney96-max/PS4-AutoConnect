@@ -1,0 +1,69 @@
+name: Build webOS IPK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 python3-pip npm
+
+      - name: Install pinned webOS SDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_URL="https://github.com/openlgtv/buildroot-nc4/releases/download/webos-a38c582/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz"
+          curl -fL --retry 3 "$SDK_URL" -o /tmp/webos-sdk.tar.gz
+          mkdir -p "$HOME/webos-sdk"
+          tar -xzf /tmp/webos-sdk.tar.gz -C "$HOME/webos-sdk"
+          SDK_DIR="$HOME/webos-sdk/arm-webos-linux-gnueabi_sdk-buildroot"
+          "$SDK_DIR/relocate-sdk.sh"
+          echo "TOOLCHAIN_DIR=$SDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Install webOS packaging CLI
+        run: |
+          sudo npm install --global @webos-tools/cli
+          ares-package --version
+
+      - name: Fetch Chiaki-LG and Chiaki-NG sources
+        run: |
+          git clone --depth 1 https://github.com/TacticalBill/chiaki-lg.git chiaki-lg
+          git clone --depth 1 --recurse-submodules https://github.com/streetpea/chiaki-ng.git chiaki-ng
+
+      - name: Build IPK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd chiaki-lg
+          ./build-webos.sh "$GITHUB_WORKSPACE/chiaki-ng" 2>&1 | tee "$GITHUB_WORKSPACE/build-webos.log"
+          shopt -s nullglob
+          packages=(build-webos/*.ipk)
+          if [ ${#packages[@]} -eq 0 ]; then
+            echo "Build terminou sem gerar IPK."
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "${packages[@]}" "$GITHUB_WORKSPACE/output/"
+
+      - name: Upload IPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS4-AutoConnect-IPK
+          path: |
+            output/*.ipk
+            build-webos.log
+          if-no-files-found: error
+          retention-days: 14
