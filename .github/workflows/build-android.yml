@@ -52,6 +52,48 @@ jobs:
           test -f chiaki-ng/android/gradlew
           test -f chiaki-ng/android/app/build.gradle
 
+          # Preserve UDP destination port after the temporary bind-to-any operation.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("chiaki-ng/lib/src/regist.c")
+          s = p.read_text(encoding="utf-8")
+          old4 = """\t\t\t\tin_addr_t ip = ((struct sockaddr_in *)send_addr)->sin_addr.s_addr;
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_addr.s_addr = htonl(INADDR_ANY);
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_port = 0;
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_family = AF_INET;
+\t\t\t\tr = bind(sock, send_addr, *send_addr_len);
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_addr.s_addr = ip;"""
+          new4 = """\t\t\t\tin_addr_t ip = ((struct sockaddr_in *)send_addr)->sin_addr.s_addr;
+\t\t\t\tuint16_t port = ((struct sockaddr_in *)send_addr)->sin_port;
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_addr.s_addr = htonl(INADDR_ANY);
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_port = 0;
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_family = AF_INET;
+\t\t\t\tr = bind(sock, send_addr, *send_addr_len);
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_addr.s_addr = ip;
+\t\t\t\t((struct sockaddr_in *)send_addr)->sin_port = port;"""
+          old6 = """\t\t\t\tstruct in6_addr ip;
+\t\t\t\tmemcpy(&ip, &(((struct sockaddr_in6 *)send_addr)->sin6_addr), sizeof(struct in6_addr));
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_addr = in6addr_any;
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_port = 0;
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_family = AF_INET6;
+\t\t\t\tr = bind(sock, send_addr, *send_addr_len);
+\t\t\t\tmemcpy(&(((struct sockaddr_in6 *)send_addr)->sin6_addr), &ip, sizeof(struct in6_addr));"""
+          new6 = """\t\t\t\tstruct in6_addr ip;
+\t\t\t\tuint16_t port = ((struct sockaddr_in6 *)send_addr)->sin6_port;
+\t\t\t\tmemcpy(&ip, &(((struct sockaddr_in6 *)send_addr)->sin6_addr), sizeof(struct in6_addr));
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_addr = in6addr_any;
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_port = 0;
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_family = AF_INET6;
+\t\t\t\tr = bind(sock, send_addr, *send_addr_len);
+\t\t\t\tmemcpy(&(((struct sockaddr_in6 *)send_addr)->sin6_addr), &ip, sizeof(struct in6_addr));
+\t\t\t\t((struct sockaddr_in6 *)send_addr)->sin6_port = port;"""
+          if old4 not in s or old6 not in s:
+              raise SystemExit("Chiaki UDP broadcast bind blocks changed; refusing partial patch")
+          s = s.replace(old4, new4, 1).replace(old6, new6, 1)
+          p.write_text(s, encoding="utf-8")
+          print("UDP registration port restoration patch applied (IPv4 + IPv6)")
+          PY
+
       - name: Apply complete Brazilian Portuguese interface and visible discovery action
         run: |
           python3 - <<'PY'
