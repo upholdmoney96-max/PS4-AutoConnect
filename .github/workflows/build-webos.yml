@@ -146,30 +146,28 @@ jobs:
           }
           for before, after in replacements.items():
               s = s.replace(before, after)
-          # Reuse credentials already stored on the TV before asking for an external INI.
-          marker = """                    } else if (!editing && focus == 13) {
-                        /* Import Config */"""
-          replacement = """                    } else if (!editing && focus == 13) {
-                        /* Reuse valid registration keys already saved on this TV. */
+          # Reuse registration credentials already present in config.json.
+          needle = "} else if (!editing && focus == 13) {"
+          injected = needle + """
+                        /* Reuse keys already saved on this TV; no external INI needed. */
                         if (ui_has_keys(cfg)) {
                             if (!ui_valid_ipv4(ip)) {
-                                snprintf(msg, sizeof(msg), "Informe um IP valido do console.");
+                                snprintf(msg, sizeof(msg), "Informe o IP do console.");
                                 focus = 0; continue;
                             }
                             if (!ui_write_host(config_path, ip)) {
-                                snprintf(msg, sizeof(msg), "Falha ao salvar o IP em config.json.");
+                                snprintf(msg, sizeof(msg), "Falha ao salvar o IP.");
                                 continue;
                             }
                             ui_reload_cfg(cfg, config_path);
-                            snprintf(msg, sizeof(msg), "Chaves salvas encontradas. Pronto para conectar.");
+                            snprintf(msg, sizeof(msg), "Chaves encontradas. Pronto para conectar.");
                             focus = 14;
                             continue;
                         }
-                        /* Import Config */"""
-          if marker not in s:
+          """
+          if needle not in s:
               raise SystemExit("Import Config handler not found; refusing unsafe patch")
-          s = s.replace(marker, replacement, 1)
-
+          s = s.replace(needle, injected, 1)
           ui.write_text(s, encoding="utf-8")
 
           info = Path("chiaki-lg/packaging/appinfo.json")
