@@ -52,6 +52,20 @@ jobs:
           test -f chiaki-ng/android/gradlew
           test -f chiaki-ng/android/app/build.gradle
 
+      - name: Make network discovery visible on the main screen
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("chiaki-ng/android/app/src/main/res/menu/main.xml")
+          s = p.read_text()
+          old = 'app:showAsAction="ifRoom"'
+          new = 'app:showAsAction="always|withText"'
+          if old not in s:
+              raise SystemExit("Discovery menu item not found; refusing to patch")
+          p.write_text(s.replace(old, new, 1))
+          print("Main-screen network discovery action is always visible")
+          PY
+
       - name: Build Android APK
         working-directory: chiaki-ng/android
         run: |
