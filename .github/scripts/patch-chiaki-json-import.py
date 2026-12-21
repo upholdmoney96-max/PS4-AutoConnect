@@ -142,11 +142,11 @@ ChiakiImportResult config_try_import_chiaki_json(
 
 ui = uifile.read_text(encoding="utf-8")
 old = 'ChiakiImportResult res = config_try_import_chiaki_ini(ini_path, config_path);'
-new = old + r'''
+new = old + f'''
                         if (res == CI_FILE_NOT_FOUND) {
                             char json_path[512];
                             snprintf(json_path, sizeof(json_path),
-                                     "/media/developer/apps/usr/palm/applications/${app_id}/chiaki-settings.json");
+                                     "/media/developer/apps/usr/palm/applications/{app_id}/chiaki-settings.json");
                             res = config_try_import_chiaki_json(json_path, config_path);
                         }'''
 if "config_try_import_chiaki_json(json_path" not in ui:
