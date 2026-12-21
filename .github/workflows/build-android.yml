@@ -72,79 +72,51 @@ jobs:
                   raise SystemExit("IPv6 registration socket pattern not found")
           p.write_text(s, encoding="utf-8")
           print("Patched UDP registration address restoration")
-          # Enable the existing PSN Remote Play registration flow for PS4 as well as PS5.
-          # The native API already supports both console types; this Android JNI wrapper
-          # previously hard-coded PS5, which hid every PS4 from the signed-in account.
+          # Enable the existing PSN Remote Play registration flow for PS4 and PS5.
           jni = Path("chiaki-ng/android/app/src/main/cpp/chiaki-jni.c")
           js = jni.read_text(encoding="utf-8")
-          old = """\tChiakiHolepunchDeviceInfo *devices = NULL;
-\tsize_t count = 0;
-\tChiakiErrorCode err = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devices, &count, &log);
-\tE->ReleaseStringUTFChars(env, token_string, token);
-
-\tjobjectArray result = NULL;
-\tif(err == CHIAKI_ERR_SUCCESS)
-\t{
-\t\tresult = E->NewObjectArray(env, (jsize)count, device_class, NULL);
-\t\tfor(size_t i = 0; i < count; i++)
-\t\t{
-\t\t\tchar duid_hex[2 * sizeof(devices[i].device_uid) + 1];
-\t\t\tfor(size_t j = 0; j < sizeof(devices[i].device_uid); j++)
-\t\t\t\tsnprintf(duid_hex + 2 * j, 3, "%02x", devices[i].device_uid[j]);
-\t\t\tchar name[sizeof(devices[i].device_name) + 1];
-\t\t\tmemcpy(name, devices[i].device_name, sizeof(devices[i].device_name));
-\t\t\tname[sizeof(devices[i].device_name)] = '\\0';
-\t\t\tjobject device = E->NewObject(env, device_class, device_ctor,
-\t\t\t\t\tjnistr_from_ascii(env, name), E->NewStringUTF(env, duid_hex),
-\t\t\t\t\t(jboolean)(devices[i].type == CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5),
-\t\t\t\t\t(jboolean)devices[i].remoteplay_enabled,
-\t\t\t\t\t(jboolean)devices[i].network_wakeup_enabled);
-\t\t\tE->SetObjectArrayElement(env, result, (jsize)i, device);
-\t\t\tE->DeleteLocalRef(env, device);
-\t\t}
-\t\tchiaki_holepunch_free_device_list(&devices);
-\t}
-"""
-          new = """\tChiakiHolepunchDeviceInfo *devices_ps4 = NULL, *devices_ps5 = NULL;
-\tsize_t count_ps4 = 0, count_ps5 = 0;
-\tChiakiErrorCode err_ps4 = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS4, &devices_ps4, &count_ps4, &log);
-\tChiakiErrorCode err_ps5 = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devices_ps5, &count_ps5, &log);
-\tE->ReleaseStringUTFChars(env, token_string, token);
-
-\tjobjectArray result = NULL;
-\tif(err_ps4 == CHIAKI_ERR_SUCCESS || err_ps5 == CHIAKI_ERR_SUCCESS)
-\t{
-\t\tsize_t total = (err_ps4 == CHIAKI_ERR_SUCCESS ? count_ps4 : 0) + (err_ps5 == CHIAKI_ERR_SUCCESS ? count_ps5 : 0);
-\t\tresult = E->NewObjectArray(env, (jsize)total, device_class, NULL);
-\t\tsize_t out = 0;
-\t\tfor(int group = 0; group < 2; group++)
-\t\t{
-\t\t\tChiakiHolepunchDeviceInfo *devices = group == 0 ? devices_ps4 : devices_ps5;
-\t\t\tsize_t count = group == 0 ? (err_ps4 == CHIAKI_ERR_SUCCESS ? count_ps4 : 0) : (err_ps5 == CHIAKI_ERR_SUCCESS ? count_ps5 : 0);
-\t\t\tfor(size_t i = 0; i < count; i++)
-\t\t\t{
-\t\t\t\tchar duid_hex[2 * sizeof(devices[i].device_uid) + 1];
-\t\t\t\tfor(size_t j = 0; j < sizeof(devices[i].device_uid); j++)
-\t\t\t\t\tsnprintf(duid_hex + 2 * j, 3, "%02x", devices[i].device_uid[j]);
-\t\t\t\tchar name[sizeof(devices[i].device_name) + 1];
-\t\t\t\tmemcpy(name, devices[i].device_name, sizeof(devices[i].device_name));
-\t\t\t\tname[sizeof(devices[i].device_name)] = '\\0';
-\t\t\t\tjobject device = E->NewObject(env, device_class, device_ctor,
-\t\t\t\t\t\tjnistr_from_ascii(env, name), E->NewStringUTF(env, duid_hex),
-\t\t\t\t\t\t(jboolean)(devices[i].type == CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5),
-\t\t\t\t\t\t(jboolean)devices[i].remoteplay_enabled,
-\t\t\t\t\t\t(jboolean)devices[i].network_wakeup_enabled);
-\t\t\t\tE->SetObjectArrayElement(env, result, (jsize)out++, device);
-\t\t\t\tE->DeleteLocalRef(env, device);
-\t\t\t}
-\t\t}
-\t}
-\tchiaki_holepunch_free_device_list(&devices_ps4);
-\tchiaki_holepunch_free_device_list(&devices_ps5);
-"""
-          if old not in js:
-              raise SystemExit("Expected PS5-only JNI device-list block was not found")
-          js = js.replace(old, new, 1)
+          start = js.index("\\tChiakiHolepunchDeviceInfo *devices = NULL;")
+          end_marker = "\\n\\t\\tchiaki_holepunch_free_device_list(&devices);"
+          end = js.index(end_marker, start) + len(end_marker)
+          new_lines = [
+              "    ChiakiHolepunchDeviceInfo *devices_ps4 = NULL, *devices_ps5 = NULL;",
+              "    size_t count_ps4 = 0, count_ps5 = 0;",
+              "    ChiakiErrorCode err_ps4 = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS4, &devices_ps4, &count_ps4, &log);",
+              "    ChiakiErrorCode err_ps5 = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devices_ps5, &count_ps5, &log);",
+              "    E->ReleaseStringUTFChars(env, token_string, token);",
+              "",
+              "    jobjectArray result = NULL;",
+              "    if(err_ps4 == CHIAKI_ERR_SUCCESS || err_ps5 == CHIAKI_ERR_SUCCESS)",
+              "    {",
+              "        size_t total = (err_ps4 == CHIAKI_ERR_SUCCESS ? count_ps4 : 0) + (err_ps5 == CHIAKI_ERR_SUCCESS ? count_ps5 : 0);",
+              "        result = E->NewObjectArray(env, (jsize)total, device_class, NULL);",
+              "        size_t out = 0;",
+              "        for(int group = 0; group < 2; group++)",
+              "        {",
+              "            ChiakiHolepunchDeviceInfo *devices = group == 0 ? devices_ps4 : devices_ps5;",
+              "            size_t count = group == 0 ? (err_ps4 == CHIAKI_ERR_SUCCESS ? count_ps4 : 0) : (err_ps5 == CHIAKI_ERR_SUCCESS ? count_ps5 : 0);",
+              "            for(size_t i = 0; i < count; i++)",
+              "            {",
+              "                char duid_hex[2 * sizeof(devices[i].device_uid) + 1];",
+              "                for(size_t j = 0; j < sizeof(devices[i].device_uid); j++)",
+              "                    snprintf(duid_hex + 2 * j, 3, \"%02x\", devices[i].device_uid[j]);",
+              "                char name[sizeof(devices[i].device_name) + 1];",
+              "                memcpy(name, devices[i].device_name, sizeof(devices[i].device_name));",
+              "                name[sizeof(devices[i].device_name)] = '\\\\0';",
+              "                jobject device = E->NewObject(env, device_class, device_ctor,",
+              "                        jnistr_from_ascii(env, name), E->NewStringUTF(env, duid_hex),",
+              "                        (jboolean)(devices[i].type == CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5),",
+              "                        (jboolean)devices[i].remoteplay_enabled,",
+              "                        (jboolean)devices[i].network_wakeup_enabled);",
+              "                E->SetObjectArrayElement(env, result, (jsize)out++, device);",
+              "                E->DeleteLocalRef(env, device);",
+              "            }",
+              "        }",
+              "    }",
+              "    chiaki_holepunch_free_device_list(&devices_ps4);",
+              "    chiaki_holepunch_free_device_list(&devices_ps5);"
+          ]
+          js = js[:start] + "\\n".join(new_lines) + js[end:]
           jni.write_text(js, encoding="utf-8")
 
           account = Path("chiaki-ng/android/app/src/main/java/com/metallic/chiaki/common/PsnAccount.kt")
