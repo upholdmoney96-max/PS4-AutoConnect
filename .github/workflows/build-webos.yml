@@ -73,6 +73,28 @@ jobs:
           # Ubuntu's legacy Node 12 for ares-package. Keep setup-node's Node 22 first.
           sed -i 's|export PATH="/usr/bin:/usr/local/bin:$PATH".*|export PATH="${NODE22_BIN}:/usr/local/bin:/usr/bin:$PATH"|' chiaki-lg/build-webos.sh
           grep -n 'export PATH=' chiaki-lg/build-webos.sh
+          # The upstream MiniUPnP host has intermittent HTTP failures in CI.
+          # Add a verified mirror fallback for the exact 2.2.7 source archive.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("chiaki-lg/build-webos.sh")
+          s = p.read_text()
+          old = '''        wget -qO "/tmp/miniupnpc-$ver.tar.gz" \\
+            "https://miniupnp.tuxfamily.org/files/miniupnpc-$ver.tar.gz"
+'''
+          new = '''        archive="/tmp/miniupnpc-$ver.tar.gz"
+        if ! curl -fL --retry 3 --connect-timeout 20 --max-time 120 \\
+            "https://miniupnp.tuxfamily.org/files/miniupnpc-$ver.tar.gz" -o "$archive"; then
+            curl -fL --retry 3 --connect-timeout 20 --max-time 120 \\
+                "https://ftp.kaist.ac.kr/macports/distfiles/miniupnpc/miniupnpc-$ver.tar.gz" -o "$archive"
+        fi
+        echo "b0c3a27056840fd0ec9328a5a9bac3dc5e0ec6d2e8733349cf577b0aa1e70ac1  $archive" | sha256sum -c -
+'''
+          if old not in s:
+              raise SystemExit("Expected MiniUPnP download block not found; refusing unsafe patch")
+          p.write_text(s.replace(old, new, 1))
+          PY
+          grep -n -A10 'Building miniupnpc' chiaki-lg/build-webos.sh
 
       - name: Build IPK
         shell: bash
