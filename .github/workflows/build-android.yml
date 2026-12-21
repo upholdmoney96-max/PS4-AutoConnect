@@ -139,36 +139,35 @@ jobs:
           m = main.read_text(encoding="utf-8")
           if "import com.metallic.chiaki.lib.PsnDevice" not in m:
               m = m.replace("import com.metallic.chiaki.lib.DiscoveryHost", "import com.metallic.chiaki.lib.DiscoveryHost\nimport com.metallic.chiaki.lib.PsnDevice", 1)
-          old_route = '''\t\telse if(viewModel.psnDeviceNamed(host.name)?.takeIf { host.isPS5 } != null)
-\t\t{
-\t\t\t// Signed in to PSN and this console is on the account: register over PSN, no PIN.
-\t\t\tconnectPsn(viewModel.psnDeviceNamed(host.name)!!, null)
-\t\t}'''
-          new_route = '''\t\telse
-\t\t{
-\t\t\tval psnDevice = viewModel.psnDeviceNamed(host.name)
-\t\t\t\t?: if(host is DiscoveredDisplayHost && !host.isPS5 && PsnAccount.get(this).isSignedIn)
-\t\t\t\t\tPsnDevice(host.name ?: "PS4", "0".repeat(64), false, true, true)
-\t\t\t\telse null
-\t\t\tif(psnDevice != null)
-\t\t\t{
-\t\t\t\t// PS4 uses the primary-console PSN route; its DUID is not supplied by the PS5 list API.
-\t\t\t\tconnectPsn(psnDevice, null)
-\t\t\t}
-\t\t\telse
-\t\t\t{
-\t\t\t\tIntent(this, RegistActivity::class.java).let {
-\t\t\t\t\tit.putExtra(RegistActivity.EXTRA_HOST, host.host)
-\t\t\t\t\tit.putExtra(RegistActivity.EXTRA_BROADCAST, false)
-\t\t\t\t\tif(host is ManualDisplayHost)
-\t\t\t\t\t\tit.putExtra(RegistActivity.EXTRA_ASSIGN_MANUAL_HOST_ID, host.manualHost.id)
-\t\t\t\t\tstartActivity(it)
-\t\t\t\t}
-\t\t\t}
-\t\t}'''
-          if old_route not in m:
-              raise SystemExit("PSN connect routing block not found")
-          main.write_text(m.replace(old_route, new_route, 1), encoding="utf-8")
+          t = "\\t"
+          old_start = m.index("\\t\\telse if(viewModel.psnDeviceNamed(host.name)?.takeIf { host.isPS5 } != null)")
+          old_end = m.index("\\n\\t\\t}", old_start) + len("\\n\\t\\t}")
+          new_route = "\\n".join([
+              t*2 + "else",
+              t*2 + "{",
+              t*3 + "val psnDevice = viewModel.psnDeviceNamed(host.name)",
+              t*4 + "?: if(host is DiscoveredDisplayHost && !host.isPS5 && PsnAccount.get(this).isSignedIn)",
+              t*5 + 'PsnDevice(host.name ?: "PS4", "0".repeat(64), false, true, true)',
+              t*4 + "else null",
+              t*3 + "if(psnDevice != null)",
+              t*3 + "{",
+              t*4 + "// PS4 uses the primary-console PSN route; its DUID is not supplied by the PS5 list API.",
+              t*4 + "connectPsn(psnDevice, null)",
+              t*3 + "}",
+              t*3 + "else",
+              t*3 + "{",
+              t*4 + "Intent(this, RegistActivity::class.java).let {",
+              t*5 + "it.putExtra(RegistActivity.EXTRA_HOST, host.host)",
+              t*5 + "it.putExtra(RegistActivity.EXTRA_BROADCAST, false)",
+              t*5 + "if(host is ManualDisplayHost)",
+              t*6 + "it.putExtra(RegistActivity.EXTRA_ASSIGN_MANUAL_HOST_ID, host.manualHost.id)",
+              t*5 + "startActivity(it)",
+              t*4 + "}",
+              t*3 + "}",
+              t*2 + "}"
+          ])
+          m = m[:old_start] + new_route + m[old_end:]
+          main.write_text(m, encoding="utf-8")
           print("Enabled PS4 primary-console PSN auto-registration without a PIN")
 
           PY
