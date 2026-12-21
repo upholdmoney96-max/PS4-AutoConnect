@@ -44,8 +44,17 @@ jobs:
           echo "/usr/local/bin" >> "$GITHUB_PATH"
           /usr/local/bin/protoc --version
 
+      - name: Set up modern Node.js for webOS CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Install webOS packaging CLI
+        shell: bash
         run: |
+          set -euxo pipefail
+          node --version
+          npm --version
           sudo npm install --global @webos-tools/cli
           ares-package --version
 
