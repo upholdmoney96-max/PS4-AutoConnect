@@ -1,5 +1,8 @@
 from pathlib import Path
+import json
 
+appinfo = json.loads(Path("chiaki-lg/packaging/appinfo.json").read_text(encoding="utf-8"))
+app_id = appinfo["id"]
 base = Path("chiaki-lg/src")
 cfile = base / "config_import.c"
 hfile = base / "config_import.h"
@@ -144,7 +147,7 @@ new = old + r'''
                             char json_path[512];
                             snprintf(json_path, sizeof(json_path),
                                      "%s/chiaki-settings.json",
-                                     "/media/developer/apps/usr/palm/applications/org.homebrew.chiaki");
+                                     "/media/developer/apps/usr/palm/applications/" + app_id);
                             res = config_try_import_chiaki_json(json_path, config_path);
                         }'''
 if "config_try_import_chiaki_json(json_path" not in ui:
