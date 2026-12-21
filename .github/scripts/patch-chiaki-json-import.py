@@ -146,8 +146,7 @@ new = old + r'''
                         if (res == CI_FILE_NOT_FOUND) {
                             char json_path[512];
                             snprintf(json_path, sizeof(json_path),
-                                     "%s/chiaki-settings.json",
-                                     "/media/developer/apps/usr/palm/applications/" + app_id);
+                                     "/media/developer/apps/usr/palm/applications/${app_id}/chiaki-settings.json");
                             res = config_try_import_chiaki_json(json_path, config_path);
                         }'''
 if "config_try_import_chiaki_json(json_path" not in ui:
