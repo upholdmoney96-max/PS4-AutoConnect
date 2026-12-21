@@ -148,7 +148,7 @@ jobs:
               t*2 + "else",
               t*2 + "{",
               t*3 + "val psnDevice = viewModel.psnDeviceNamed(host.name)",
-              t*4 + "?: if(host is DiscoveredDisplayHost && !host.isPS5 && PsnAccount.get(this).isSignedIn)",
+              t*4 + "?: if(!host.isPS5 && PsnAccount.get(this).isSignedIn)",
               t*5 + 'PsnDevice(host.name ?: "PS4", "0".repeat(64), false, true, true)',
               t*4 + "else null",
               t*3 + "if(psnDevice != null)",
@@ -158,7 +158,7 @@ jobs:
               t*3 + "}",
               t*3 + "else",
               t*3 + "{",
-              t*4 + "if(host is DiscoveredDisplayHost && !host.isPS5)",
+              t*4 + "if(!host.isPS5)",
               t*5 + "startActivity(Intent(this, PsnLoginActivity::class.java))",
               t*4 + "else",
               t*4 + "{",
@@ -174,6 +174,8 @@ jobs:
               t*2 + "}"
           ])
           m = m[:old_start] + new_route + m[old_end:]
+          m = m.replace("binding.registerButton.setOnClickListener { showRegistration() }", "binding.registerButton.visibility = View.GONE", 1)
+          m = m.replace("binding.registerLabelButton.setOnClickListener { showRegistration() }", "binding.registerLabelButton.visibility = View.GONE", 1)
           main.write_text(m, encoding="utf-8")
           print("Enabled PS4 primary-console PSN auto-registration without a PIN")
 
