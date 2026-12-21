@@ -52,80 +52,71 @@ jobs:
           test -f chiaki-ng/android/gradlew
           test -f chiaki-ng/android/app/build.gradle
 
-      - name: Show network discovery in Portuguese
+      - name: Apply complete Brazilian Portuguese interface and visible discovery action
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          menu = Path("chiaki-ng/android/app/src/main/res/menu/main.xml")
-          s = menu.read_text()
-          old = 'app:showAsAction="ifRoom"'
-          new = 'app:showAsAction="always|withText"'
-          if old not in s:
-              raise SystemExit("Discovery menu item not found; refusing to patch")
-          menu.write_text(s.replace(old, new, 1))
+          import xml.etree.ElementTree as ET
 
-          pt = Path("chiaki-ng/android/app/src/main/res/values-pt-rBR")
-          pt.mkdir(parents=True, exist_ok=True)
-          (pt / "strings.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="action_discover">Localizar console</string>
-              <string name="action_settings">Configurações</string>
-              <string name="title_settings">Configurações</string>
-              <string name="title_regist">Registrar console</string>
-              <string name="action_register">Registrar console</string>
-              <string name="action_add_manual">Adicionar console manualmente</string>
-              <string name="action_regist">Registrar</string>
-              <string name="action_reconnect">Reconectar</string>
-              <string name="action_wakeup">Ativar</string>
-              <string name="action_quit_session">Encerrar</string>
-              <string name="action_psn_sign_in">Entrar</string>
-              <string name="action_psn_sign_out">Sair</string>
-              <string name="title_psn_login">Entrar na PSN</string>
-              <string name="action_psn_login">Entrar com a PSN</string>
-              <string name="home_title">Consoles</string>
-              <string name="home_find_on_network">Localizar na rede</string>
-              <string name="home_find_on_network_on">Procurando consoles nesta rede. Toque para parar</string>
-              <string name="home_find_on_network_off">Busca na rede desativada. Toque para ativar</string>
-              <string name="home_add_console">Adicionar console</string>
-              <string name="home_settings">Configurações</string>
-              <string name="home_empty_title">Nenhum console encontrado</string>
-              <string name="home_empty_body">Entre na PSN para ver os consoles da sua conta ou ative a busca na rede para localizar consoles em casa.</string>
-              <string name="action_play">Jogar</string>
-              <string name="action_wake_and_play">Ativar e jogar</string>
-              <string name="action_register_and_play">Registrar e jogar</string>
-              <string name="action_register_short">Registrar</string>
-              <string name="action_connect_short">Conectar</string>
-              <string name="add_console_title">Adicionar console</string>
-              <string name="add_console_psn">Entre na PSN para localizar os consoles da sua conta, sem PIN</string>
-              <string name="add_console_register">Registrar com PIN um console desta rede</string>
-              <string name="add_console_manual">Adicionar pelo endereço IP ou nome do dispositivo</string>
-              <string name="settings_category_consoles">Consoles</string>
-              <string name="settings_category_psn">Conta PSN</string>
-              <string name="settings_category_stream">Transmissão</string>
-              <string name="settings_category_picture">Imagem</string>
-              <string name="settings_category_controller">Controle</string>
-              <string name="settings_category_look">Aparência</string>
-              <string name="settings_category_help">Ajuda e registros</string>
-              <string name="settings_back">Voltar</string>
-              <string name="settings_registered_title">Consoles registrados</string>
-              <string name="settings_find_title">Localizar consoles nesta rede</string>
-              <string name="settings_find_summary">Procurar consoles na rede Wi-Fi atual</string>
-              <string name="settings_add_manual_title">Adicionar console por endereço</string>
-              <string name="settings_add_manual_summary">Informe o endereço IP ou nome do console</string>
-              <string name="settings_psn_consoles_loading">Buscando seus consoles…</string>
-              <string name="settings_psn_consoles_none">Nenhum console com Uso remoto nesta conta</string>
-              <string name="settings_resolution_summary">Uma resolução maior oferece imagem mais nítida e exige conexão mais rápida</string>
-              <string name="settings_fps_title">Taxa de quadros</string>
-              <string name="settings_leave_title">Ao sair de um jogo</string>
-              <string name="settings_leave_summary">Colocar o console em repouso, mantê-lo ligado ou perguntar</string>
-              <string name="settings_logs_title">Registros da sessão</string>
-              <string name="settings_export_title">Exportar configurações</string>
-              <string name="settings_import_title">Importar configurações</string>
-              <string name="stream_leave">Sair</string>
-              <string name="connect_cancel_hint">Voltar para cancelar</string>
-          </resources>
-          """, encoding="utf-8")
-          print("Discovery action and primary interface strings translated to Brazilian Portuguese")
+          root = Path("chiaki-ng/android/app/src/main")
+          menu = root / "res/menu/main.xml"
+          s = menu.read_text(encoding="utf-8")
+          s = s.replace('app:showAsAction="ifRoom"', 'app:showAsAction="always|withText"')
+          menu.write_text(s, encoding="utf-8")
+
+          # Console Home previously showed only an unlabeled magnifying-glass icon.
+          # Make the network discovery action visibly labeled on every home style.
+          layout = root / "res/layout/home_console_home.xml"
+          s = layout.read_text(encoding="utf-8")
+          old = '''            <ImageView
+                android:id="@+id/findButton"
+                style="@style/ConsoleHome.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@drawable/ic_look_find" />'''
+          new = '''            <TextView
+                android:id="@+id/findButton"
+                style="@style/ConsoleHome.Pill.Glass"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_look_find"
+                android:text="@string/home_find_on_network"
+                android:contentDescription="@string/home_find_on_network" />'''
+          if old not in s:
+              raise SystemExit("Console Home discovery button layout not found; refusing to patch")
+          layout.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+          translations = {
+            "title_settings":"Configurações","alert_message_standby_wakeup":"O console está em modo de repouso. Deseja enviar um comando para ativá-lo antes de conectar?","alert_message_session_quit":"A sessão foi encerrada: %s","alert_message_session_create_error":"Não foi possível iniciar a sessão: %s","alert_message_login_pin_request":"PIN de acesso:","alert_message_login_pin_request_incorrect":"O PIN informado está incorreto!\\nPIN de acesso:",
+            "action_reconnect":"Reconectar","action_wakeup":"Ativar","action_connect_immediately":"Conectar","action_connect_cancel_connect":"Cancelar","action_quit_session":"Encerrar","action_login_pin_connect":"Conectar","action_settings":"Configurações","action_discover":"Localizar console",
+            "display_host_host":"Endereço: %s","display_host_psn":"Uso remoto pela PSN","display_host_psn_no_network_wakeup":"Não é possível ativar pela PSN no modo de repouso. Ative a opção de ligação pela rede no console.","status_psn_retry":"O console não respondeu. Tentando novamente…","display_host_psn_unregistered":"Toque para registrar sem PIN e jogar","psn_consoles_error":"Não foi possível carregar os consoles da PSN: %s","psn_sign_in_needed":"Entre novamente na PSN para jogar pela internet.","action_psn_sign_in":"Entrar",
+            "preferences_psn_account_title":"Conta PSN","preferences_psn_account_signed_out":"Entre na PSN para jogar de qualquer lugar e registrar consoles compatíveis sem PIN","preferences_psn_account_signed_in":"Conectado (ID da conta %s). Toque para sair","alert_message_psn_sign_out":"Sair da PSN? Os consoles continuarão registrados para a rede local.","action_psn_sign_out":"Sair",
+            "action_register":"Registrar console","action_add_manual":"Adicionar console manualmente","regist_pin_instructions_ps4_before":"No PS4, acesse","regist_pin_instructions_ps4_navigation":"Configurações →\\nConfigurações de conexão do Uso remoto →\\nAdicionar dispositivo","regist_pin_instructions_ps5_before":"No PS5, acesse","regist_pin_instructions_ps5_navigation":"Configurações →\\nSistema → Uso remoto →\\nVincular dispositivo","regist_pin_instructions_after":"para obter o PIN","title_regist":"Registrar console","hint_regist_host":"Console","regist_broadcast":"Transmitir","regist_psn_account_id_help":"Para saber como obter o ID da conta, consulte","hint_regist_psn_online_id":"ID online da PSN (nome de usuário)","hint_regist_psn_account_id":"ID da conta PSN (8 bytes, Base64)","hint_regist_pin":"PIN","action_regist":"Registrar","entered_host_invalid":"Informe um nome de host válido","regist_psn_online_id_invalid":"Informe um ID da PSN válido",
+            "action_psn_login":"Entrar com a PSN","title_psn_login":"Entrar na PSN","psn_login_error_title":"Falha ao entrar na PSN","psn_login_error_no_code":"O login não retornou um código de autorização.","psn_login_success":"ID da conta preenchido pela PSN","regist_psn_account_id_invalid":"Informe um ID de conta válido de 8 bytes em Base64","regist_pin_invalid":"Informe um PIN válido de %d dígitos","action_share_log":"Compartilhar registro","action_export_settings":"Exportar configurações","regist_info_success":"Registro concluído.","regist_info_failed":"Falha no registro.","alert_regist_duplicate":"O console com MAC %s já foi registrado. Deseja substituir o registro anterior?","action_regist_overwrite":"Substituir","action_regist_discard":"Cancelar","action_import_import":"Importar","action_import_cancel":"Cancelar","alert_title_import":"Importar","alert_message_import":"Consoles registrados: %s\\n\\nConsoles manuais: %s","alert_message_import_failed":"Falha ao importar as configurações do arquivo:\\n%s","action_import_failed_ack":"Fechar",
+            "title_edit_manual":"Adicionar console manualmente","action_add_manual_save":"Salvar","hint_add_manual_regist_host":"Console registrado","add_manual_regist_on_connect":"Registrar na primeira conexão",
+            "preferences_category_title_general":"Geral","preferences_category_title_stream":"Transmissão","preferences_category_title_export":"Backup","preferences_registered_hosts_title":"Consoles registrados","preferences_logs_title":"Registros da sessão","preferences_logs_summary":"Arquivos de registro de sessões anteriores para diagnóstico","preferences_export_settings_title":"Exportar configurações","preferences_export_settings_summary":"Atenção: o arquivo pode conter suas chaves secretas do Uso remoto. Não compartilhe.","preferences_import_settings_title":"Importar configurações","preferences_import_settings_summary":"Importar configurações de um arquivo JSON","preferences_registered_hosts_summary":"Registrados atualmente: %d",
+            "preferences_resolution_title":"Resolução","preferences_fps_title":"Taxa de quadros (FPS)","preferences_bitrate_title":"Taxa de bits","preferences_codec_title":"Codec","preferences_haptics_rumble_title":"Resposta tátil como vibração","preferences_haptics_rumble_weak":"Fraca","preferences_haptics_rumble_normal":"Normal","preferences_haptics_rumble_strong":"Forte","preferences_hide_touch_with_controller_title":"Ocultar controles de toque ao conectar um controle","preferences_hide_touch_with_controller_summary":"Oculta os botões na tela quando um controle está conectado","status_connecting_lan":"Conectando ao console pela rede…","status_connecting_psn":"Conectando à PSN…","preferences_controller_motion_title":"Movimento do controle","preferences_controller_motion_summary":"Usar o giroscópio e acelerômetro do controle, quando disponíveis, em vez dos sensores do celular","preferences_leave_action_title":"Ao sair da transmissão","preferences_leave_action_ask":"Perguntar o que fazer","preferences_leave_action_rest":"Colocar o console em modo de repouso","preferences_leave_action_keep_on":"Manter o console ligado","preferences_keyboard_enabled_title":"Teclado do celular para digitar no console (experimental)","preferences_keyboard_enabled_summary":"Quando um jogo solicitar texto, digite pelo teclado do celular",
+            "stream_microphone":"Microfone","microphone_permission_denied":"A permissão do microfone é necessária para o bate-papo por voz","microphone_failed":"Não foi possível iniciar o microfone","leave_stream_title":"Sair da transmissão?","action_leave_rest":"Modo de repouso","action_leave_keep_on":"Manter ligado","keyboard_dialog_title":"Texto para o console","waking_console":"Ativando %s…","waking_console_failed":"%s não foi ativado. Deseja conectar mesmo assim?","action_connect_anyway":"Conectar mesmo assim",
+            "preferences_remote_resolution_title":"Resolução pela PSN","preferences_remote_bitrate_title":"Taxa de bits pela PSN","preferences_log_verbose_title":"Registro detalhado","preferences_log_verbose_summary":"Registra muitas informações. Não ative durante o uso normal.","preferences_bitrate_auto":"Automático (%d)","preferences_codec_title_h264":"H264","preferences_codec_title_h265":"H265 (somente PS5)","preferences_category_title_video_filters":"Filtros de vídeo","preferences_deband_title":"Redução de faixas","preferences_sharpen_title":"Nitidez (RCAS)","preferences_video_filter_summary":"%s. Os filtros usam a GPU e podem adicionar um pouco de latência.","preferences_video_filter_off":"Desativado","preferences_video_filter_low":"Baixo","preferences_video_filter_medium":"Médio","preferences_video_filter_high":"Alto","preferences_video_filter_stats_title":"Exibir estatísticas da transmissão","preferences_video_filter_stats_summary":"Exibe FPS, taxa de bits, perda de pacotes e latência durante a transmissão",
+            "preferences_swap_cross_moon_title":"Trocar os botões X/Círculo e Quadrado/Triângulo","preferences_swap_cross_moon_summary":"Troca os botões frontais se o mapeamento padrão estiver incorreto (por exemplo, em controles 8BitDo)","preferences_rumble_enabled_title":"Vibração","preferences_rumble_enabled_summary":"Vibrar o controle ou o celular se o controle não tiver motores","preferences_motion_enabled_title":"Movimento","preferences_motion_enabled_summary":"Usar os sensores de movimento do dispositivo","preferences_button_haptic_enabled_title":"Resposta tátil ao toque","preferences_button_haptic_enabled_summary":"Usar a vibração do celular ao tocar nos botões da tela","alert_message_delete_registered_host":"Tem certeza de que deseja excluir o console registrado %s com ID %s?","alert_message_delete_manual_host":"Tem certeza de que deseja excluir a entrada do console %s?","action_keep":"Manter","action_delete":"Excluir","action_edit":"Editar","session_logs_empty_info":"Nenhum registro de sessão.","registered_hosts_empty_info":"Nenhum console registrado.","display_hosts_empty_discovery_off_info":"Nenhum console adicionado.\\nAtive a busca para localizar consoles na rede local.","display_hosts_empty_discovery_on_info":"Nenhum console adicionado ou encontrado.","stream_on_screen_controls":"Controles na tela","stream_touchpad_only":"Somente touchpad",
+            "preferences_app_style_title":"Aparência","preferences_app_style_classic":"Clássica","preferences_app_style_status_light":"Luz de status","preferences_app_style_console_home":"Tela inicial do console","home_title":"Consoles","home_psn_signed_in":"Conectado à PSN","home_psn_signed_out":"Não conectado à PSN","home_find_on_network":"Localizar console","home_find_on_network_on":"Procurando consoles nesta rede. Toque para parar","home_find_on_network_off":"Busca na rede desativada. Toque para iniciar","home_add_console":"Adicionar console","home_settings":"Configurações","home_empty_title":"Nenhum console encontrado","home_empty_body":"Entre na PSN para ver os consoles disponíveis na sua conta ou ative a busca na rede para localizar consoles em casa.","home_hint_status_light":"A  Jogar      Y  Opções      Menu  Adicionar console","home_hint_console_home":"Use as setas para escolher um console","home_console_options":"Opções de %s","home_add_tile":"Adicionar console",
+            "console_state_ready":"Pronto para jogar","console_state_resting":"Em repouso; será ativado ao conectar","console_state_psn":"Conecta pela PSN","console_state_psn_no_wake":"Conecta pela PSN quando estiver ligado","console_state_not_found":"Não encontrado nesta rede","console_state_unregistered":"Ainda não registrado","console_route_lan":"Nesta rede em %s","console_route_psn":"Fora de casa; conexão pela PSN","console_route_psn_no_wake":"A PSN não consegue ativá-lo em repouso. Habilite a ativação pela rede no console.","console_route_manual":"Adicionado pelo endereço %s","console_route_unregistered_psn":"Registra pela PSN, sem PIN","console_route_unregistered":"Registre uma vez usando o PIN do console","console_app":"Executando %s","console_unnamed":"Console","action_play":"Jogar","action_wake_and_play":"Ativar e jogar","action_register_and_play":"Registrar e jogar","action_register_short":"Registrar","action_connect_short":"Conectar","action_stream_settings":"Configurações da transmissão","action_wake":"Ativar",
+            "add_console_title":"Adicionar console","add_console_psn":"Entre na PSN para localizar os consoles da sua conta, sem PIN quando compatível","add_console_register":"Registrar com PIN um console desta rede","add_console_manual":"Adicionar pelo endereço IP ou nome do console","connect_step_psn_sign_in":"Entrando na PSN","connect_step_psn_sign_in_done":"Conectado à PSN","connect_step_psn_session":"Preparando sessão da PSN","connect_step_psn_session_done":"Sessão da PSN pronta","connect_step_psn_ask":"Solicitando que o console inicie","connect_step_psn_ask_done":"O console respondeu","connect_step_psn_connect":"Conectando pela PSN","connect_step_psn_connect_done":"Conectado pela PSN","connect_step_lan_find":"Localizando o console","connect_step_lan_find_done":"Console localizado","connect_step_lan_session":"Solicitando uma sessão","connect_step_lan_session_done":"Sessão aceita","connect_step_picture":"Iniciando imagem","connect_step_picture_done":"Imagem iniciada","connect_cancel_hint":"Voltar para cancelar","stream_leave":"Sair","stream_display_fit":"Ajustar imagem à tela","stream_display_zoom":"Ampliar para preencher","stream_display_stretch":"Esticar para preencher","stream_stats_route_psn":"pela PSN","stream_stats_route_lan":"na rede local",
+            "settings_category_consoles":"Consoles","settings_category_psn":"Conta PSN","settings_category_stream":"Transmissão","settings_category_picture":"Imagem","settings_category_controller":"Controle","settings_category_look":"Aparência","settings_category_help":"Ajuda e registros","settings_back":"Voltar","settings_in_use":"Em uso","action_done":"Concluído","settings_state_consoles":"%d registrados","settings_state_psn_in":"Conectado","settings_state_psn_out":"Desconectado","settings_state_stream":"%1$s em casa, %2$s pela PSN","settings_state_picture_off":"Redução de faixas e nitidez desativadas","settings_state_picture":"Redução de faixas %1$s, nitidez %2$s","settings_state_controller":"Vibração %1$s, movimento do celular %2$s","settings_state_on":"ativado","settings_state_off":"desativado","settings_state_help":"Registros, exportação e importação","settings_lamp_on":"Ligado","settings_lamp_off":"Desligado",
+            "settings_group_this_network":"Nesta rede","settings_group_at_home":"Em casa","settings_group_over_psn":"Pela PSN","settings_group_leaving":"Ao sair de um jogo","settings_group_smoothing":"Suavização e nitidez","settings_group_while_playing":"Durante o jogo","settings_group_buttons":"Botões","settings_group_feedback":"Vibração e resposta tátil","settings_group_motion":"Movimento","settings_group_touch":"Controles de toque","settings_group_logs":"Registros","settings_group_backup":"Exportar e importar","settings_group_psn_consoles":"Consoles da sua conta","settings_registered_title":"Consoles registrados","settings_find_title":"Localizar consoles nesta rede","settings_find_summary":"Procurar consoles na rede Wi-Fi atual","settings_add_manual_title":"Adicionar console por endereço","settings_add_manual_summary":"Para um console que a busca não encontrar, informe o IP ou nome do dispositivo","settings_psn_consoles_loading":"Buscando os consoles da sua conta…","settings_psn_consoles_none":"Nenhum console com Uso remoto disponível nesta conta","settings_psn_console_wake":"A PSN pode ativá-lo a partir do modo de repouso","settings_psn_console_no_wake":"A PSN não consegue ativá-lo. Habilite a ativação pela rede no console.","settings_psn_consoles_error":"Não foi possível listar os consoles: %s",
+            "settings_resolution_summary":"Uma resolução maior oferece imagem mais nítida e exige uma conexão mais rápida","settings_fps_title":"Taxa de quadros","settings_fps_summary":"60 FPS é mais fluido; 30 FPS exige menos banda","settings_codec_summary":"H265 oferece melhor imagem na mesma taxa de bits, somente PS5","settings_remote_resolution_summary":"Na rede móvel, uma resolução menor pode funcionar melhor","settings_leave_title":"Ao sair de um jogo","settings_leave_summary":"Colocar o console em repouso, mantê-lo ligado ou perguntar","settings_deband_summary":"Suaviza faixas de compressão em céu, neblina e cenas escuras","settings_sharpen_title":"Nitidez","settings_sharpen_summary":"Realça as bordas; valores altos também destacam artefatos","settings_stats_title":"Estatísticas da transmissão","settings_stats_summary":"FPS, taxa de bits, perda de pacotes e latência sobre a imagem","settings_swap_title":"Trocar botões frontais","settings_haptics_title":"Resposta tátil como vibração","settings_haptics_summary":"Converte a resposta tátil dos jogos de PS5 em vibração","settings_motion_title":"Movimento do celular","settings_controller_motion_title":"Movimento do controle","settings_hide_touch_title":"Ocultar controles de toque ao conectar um controle","settings_touch_haptics_title":"Resposta tátil ao tocar","settings_look_summary":"Define a aparência do aplicativo. O modo Clássico mantém o visual original.","settings_logs_title":"Registros da sessão","settings_verbose_title":"Registro detalhado","settings_verbose_summary":"Registra muito mais informações. Ative somente para diagnosticar problemas.","settings_export_title":"Exportar configurações","settings_export_summary":"O arquivo contém as chaves do Uso remoto dos seus consoles. Mantenha-o privado.","settings_import_title":"Importar configurações","settings_import_summary":"Importar um arquivo exportado anteriormente",
+            "stream_menu":"Menu da transmissão. Toque e segure para organizar os controles","stream_menu_close":"Fechar menu da transmissão","stream_arrange_controls":"Organizar controles","controls_arrange_hint":"Arraste um controle para movê-lo. Use pinça ou os botões Menor e Maior para redimensionar.","controls_smaller":"Menor","controls_larger":"Maior","controls_reset":"Redefinir","controls_dpad":"Direcional","controls_face":"Botões frontais","controls_left_stick":"Analógico esquerdo","controls_right_stick":"Analógico direito","controls_touchpad":"Touchpad","controls_menu":"Menu","controls_share":"Criar","controls_options":"Opções","controls_ps":"PS","settings_reset_controls_title":"Redefinir posição dos controles","settings_reset_controls_summary":"Restaura as posições originais dos controles na tela. Para movê-los, mantenha o botão de menu pressionado durante o jogo.","settings_reset_controls_done":"Os controles na tela voltaram às posições originais","status_reconnecting":"Conexão perdida. Reconectando, tentativa %1$d de %2$d…","status_reconnecting_network":"A rede mudou. Reconectando, tentativa %1$d de %2$d…","status_waiting_network":"Conexão perdida. Aguardando uma rede…","alert_message_no_network":"A rede não voltou. Conecte ao Wi-Fi ou aos dados móveis e tente novamente.","settings_menu_shortcut_title":"Abrir menu da transmissão pelo controle","settings_menu_shortcut_summary":"Mantenha L1, R1, L3 e R3 pressionados juntos e solte. Navegue com o direcional; A seleciona e B fecha.",
+            "preferences_pip_title":"Imagem sobre imagem","preferences_pip_summary":"Continue jogando em uma janela pequena ao sair do aplicativo. Fechar a janela encerra a transmissão."
+          }
+
+          locale = root / "res/values-pt-rBR"
+          locale.mkdir(parents=True, exist_ok=True)
+          xml = ET.Element("resources")
+          for key, value in translations.items():
+              ET.SubElement(xml, "string", {"name": key}).text = value
+          ET.indent(xml, space="    ")
+          (locale / "strings.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\\n' + ET.tostring(xml, encoding="unicode") + "\\n", encoding="utf-8")
+          print(f"Applied {len(translations)} Brazilian Portuguese strings and made discovery visible in every home style")
           PY
 
       - name: Build Android APK
