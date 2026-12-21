@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-android.yml"
+      - "README.md"
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout AutoConnect project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.1.7779620" "cmake;3.22.1"
+          yes | sdkmanager --licenses
+
+      - name: Fetch Chiaki-NG source with submodules
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/chiaki-ng/chiaki-ng.git chiaki-ng
+          test -f chiaki-ng/android/gradlew
+          test -f chiaki-ng/android/app/build.gradle
+
+      - name: Build Android APK
+        working-directory: chiaki-ng/android
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/23.1.7779620
+          ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/23.1.7779620
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK="chiaki-ng/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+          sha256sum "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PS4-AutoConnect-Android-debug
+          path: chiaki-ng/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
