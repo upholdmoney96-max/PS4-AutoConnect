@@ -138,7 +138,7 @@ jobs:
           # it through Chiaki's existing PSN hole-punch + auto-registration flow.
           m = main.read_text(encoding="utf-8")
           if "import com.metallic.chiaki.regist.PsnLoginActivity" not in m:
-              m = m.replace("import com.metallic.chiaki.regist.RegistActivity", "import com.metallic.chiaki.regist.RegistActivity\\nimport com.metallic.chiaki.regist.PsnLoginActivity", 1)
+              m = m.replace("import com.metallic.chiaki.regist.RegistActivity", "import com.metallic.chiaki.regist.RegistActivity\nimport com.metallic.chiaki.regist.PsnLoginActivity", 1)
           if "import com.metallic.chiaki.lib.PsnDevice" not in m:
               m = m.replace("import com.metallic.chiaki.lib.DiscoveryHost", "import com.metallic.chiaki.lib.DiscoveryHost\nimport com.metallic.chiaki.lib.PsnDevice", 1)
           t = "\t"
