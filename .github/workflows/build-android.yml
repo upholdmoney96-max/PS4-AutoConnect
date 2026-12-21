@@ -187,6 +187,11 @@ jobs:
           new_devices = '(psnDevices + if(psnAccount.isSignedIn && discoveredHosts.none { !it.isPS5 }) listOf(PsnDevice("PS4 principal", "0".repeat(64), false, true, true)) else emptyList()).filter { it.name !in discoveredNames }.map {'
           if old_devices not in vm:
               raise SystemExit("PSN display-host list insertion point not found")
+          old_psn_host = "PsnDisplayHost(nicknameRegisteredHosts[it.name], it)"
+          new_psn_host = "PsnDisplayHost(nicknameRegisteredHosts[it.name] ?: if(!it.ps5) registeredHosts.firstOrNull { host -> !host.target.isPS5 } else null, it)"
+          if old_psn_host not in vm:
+              raise SystemExit("PS4 registered-host association point not found")
+          vm = vm.replace(old_psn_host, new_psn_host, 1)
           view_model.write_text(vm.replace(old_devices, new_devices, 1), encoding="utf-8")
           print("Enabled PS4 primary-console PSN auto-registration without a PIN")
 
