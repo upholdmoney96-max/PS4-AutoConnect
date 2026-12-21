@@ -28,7 +28,8 @@ jobs:
       - name: Install Protocol Buffers compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
+          sudo apt-get install -y protobuf-compiler python3-protobuf
+          /usr/bin/python3 -c "from google.protobuf.compiler import plugin_pb2; print('Python protobuf OK')"
           command -v protoc
           protoc --version
 
