@@ -97,6 +97,12 @@ ChiakiImportResult config_try_import_chiaki_json(
     if (!json_object_object_get_ex(cfg, "wakeup", &wakeup_existing))
         json_object_object_add(cfg, "wakeup", json_object_new_boolean(TRUE));
 
+    struct json_object *account_id_obj = NULL;
+    const char *account_id = NULL;
+    bool has_account_id = json_object_object_get_ex(cfg, "psn_account_id", &account_id_obj) &&
+        account_id_obj && json_object_is_type(account_id_obj, json_type_string) &&
+        (account_id = json_object_get_string(account_id_obj)) && account_id[0];
+
     int write_result = json_object_to_file_ext(
         config_path, cfg, JSON_C_TO_STRING_PRETTY);
     json_object_put(cfg);
@@ -113,11 +119,6 @@ ChiakiImportResult config_try_import_chiaki_json(
             app_log_always("[IMPORT-JSON] Imported; source rename was not possible\n");
     }
 
-    struct json_object *account_id_obj = NULL;
-    const char *account_id = NULL;
-    bool has_account_id = json_object_object_get_ex(cfg, "psn_account_id", &account_id_obj) &&
-        account_id_obj && json_object_is_type(account_id_obj, json_type_string) &&
-        (account_id = json_object_get_string(account_id_obj)) && account_id[0];
     app_log_always("[IMPORT-JSON] PS4 registration imported. IP address remains unchanged.\n");
     return has_account_id ? CI_SUCCESS : CI_SUCCESS_NEEDS_ACCOUNT_ID;
 }
@@ -126,7 +127,7 @@ ChiakiImportResult config_try_import_chiaki_json(
 
 h = hfile.read_text(encoding="utf-8")
 if "config_try_import_chiaki_json" not in h:
-    h = h.replace("    CI_WRITE_ERROR        = 4,  /* Could not write config.json */", "    CI_WRITE_ERROR        = 4,  /* Could not write config.json */\\n    CI_SUCCESS_NEEDS_ACCOUNT_ID = 5, /* Keys imported; PSN Account-ID is still required */")
+    h = h.replace("    CI_WRITE_ERROR        = 4,  /* Could not write config.json */", "    CI_WRITE_ERROR        = 4,  /* Could not write config.json */" + chr(10) + "    CI_SUCCESS_NEEDS_ACCOUNT_ID = 5, /* Keys imported; PSN Account-ID is still required */")
     h += r'''
 
 /* Import a native Chiaki chiaki-settings.json export into config.json. */
