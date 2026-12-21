@@ -137,6 +137,8 @@ jobs:
           # the PS5 device-list endpoint. When a local PS4 is discovered, route
           # it through Chiaki's existing PSN hole-punch + auto-registration flow.
           m = main.read_text(encoding="utf-8")
+          if "import com.metallic.chiaki.regist.PsnLoginActivity" not in m:
+              m = m.replace("import com.metallic.chiaki.regist.RegistActivity", "import com.metallic.chiaki.regist.RegistActivity\\nimport com.metallic.chiaki.regist.PsnLoginActivity", 1)
           if "import com.metallic.chiaki.lib.PsnDevice" not in m:
               m = m.replace("import com.metallic.chiaki.lib.DiscoveryHost", "import com.metallic.chiaki.lib.DiscoveryHost\nimport com.metallic.chiaki.lib.PsnDevice", 1)
           t = "\t"
@@ -156,12 +158,17 @@ jobs:
               t*3 + "}",
               t*3 + "else",
               t*3 + "{",
-              t*4 + "Intent(this, RegistActivity::class.java).let {",
-              t*5 + "it.putExtra(RegistActivity.EXTRA_HOST, host.host)",
-              t*5 + "it.putExtra(RegistActivity.EXTRA_BROADCAST, false)",
-              t*5 + "if(host is ManualDisplayHost)",
-              t*6 + "it.putExtra(RegistActivity.EXTRA_ASSIGN_MANUAL_HOST_ID, host.manualHost.id)",
-              t*5 + "startActivity(it)",
+              t*4 + "if(host is DiscoveredDisplayHost && !host.isPS5)",
+              t*5 + "startActivity(Intent(this, PsnLoginActivity::class.java))",
+              t*4 + "else",
+              t*4 + "{",
+              t*5 + "Intent(this, RegistActivity::class.java).let {",
+              t*6 + "it.putExtra(RegistActivity.EXTRA_HOST, host.host)",
+              t*6 + "it.putExtra(RegistActivity.EXTRA_BROADCAST, false)",
+              t*6 + "if(host is ManualDisplayHost)",
+              t*7 + "it.putExtra(RegistActivity.EXTRA_ASSIGN_MANUAL_HOST_ID, host.manualHost.id)",
+              t*6 + "startActivity(it)",
+              t*5 + "}",
               t*4 + "}",
               t*3 + "}",
               t*2 + "}"
