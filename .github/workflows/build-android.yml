@@ -1,11 +1,11 @@
-name: Build Android APK
+name: Build PS4 AutoConnect Android APK
 
 on:
   workflow_dispatch:
   push:
     paths:
       - ".github/workflows/build-android.yml"
-      - "README.md"
+      - "README.md"\n      - "scripts/**"
     branches: [main]
 
 permissions:
@@ -44,9 +44,9 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/23.1.7779620" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/23.1.7779620" >> "$GITHUB_ENV"
 
-      - name: Fetch Chiaki-NG source with submodules
+      - name: Fetch Android PSN-enabled source with submodules
         run: |
-          git clone --depth 1 --recurse-submodules https://github.com/chiaki-ng/chiaki-ng.git chiaki-ng
+          git clone --depth 1 --branch android-video-filters --recurse-submodules https://github.com/neilcorp2kx/chiaki-ng.git chiaki-ng\n          git -C chiaki-ng rev-parse HEAD
           test -f chiaki-ng/android/gradlew
           test -f chiaki-ng/android/app/build.gradle
 
