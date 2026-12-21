@@ -178,6 +178,16 @@ jobs:
           m = m.replace("binding.registerButton.setOnClickListener { showRegistration() }", "binding.registerButton.visibility = View.GONE", 1)
           m = m.replace("binding.registerLabelButton.setOnClickListener { showRegistration() }", "binding.registerLabelButton.visibility = View.GONE", 1)
           main.write_text(m, encoding="utf-8")
+
+          # PSN does not enumerate PS4 devices. Represent the account's primary PS4
+          # as a synthetic PSN host when no local PS4 discovery is available.
+          view_model = Path("chiaki-ng/android/app/src/main/java/com/metallic/chiaki/main/MainViewModel.kt")
+          vm = view_model.read_text(encoding="utf-8")
+          old_devices = "psnDevices.filter { it.name !in discoveredNames }.map {"
+          new_devices = '(psnDevices + if(psnAccount.isSignedIn && discoveredHosts.none { !it.isPS5 }) listOf(PsnDevice("PS4 principal", "0".repeat(64), false, true, true)) else emptyList()).filter { it.name !in discoveredNames }.map {'
+          if old_devices not in vm:
+              raise SystemExit("PSN display-host list insertion point not found")
+          view_model.write_text(vm.replace(old_devices, new_devices, 1), encoding="utf-8")
           print("Enabled PS4 primary-console PSN auto-registration without a PIN")
 
           PY
