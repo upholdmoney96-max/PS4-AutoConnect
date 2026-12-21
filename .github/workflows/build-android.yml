@@ -76,7 +76,7 @@ jobs:
           jni = Path("chiaki-ng/android/app/src/main/cpp/chiaki-jni.c")
           js = jni.read_text(encoding="utf-8")
           start = js.index("ChiakiHolepunchDeviceInfo *devices = NULL;")
-          end_text = "chiaki_holepunch_free_device_list(&devices);\\n\\t}"
+          end_text = "chiaki_holepunch_free_device_list(&devices);\n\t}"
           end = js.index(end_text, start) + len(end_text)
           new_lines = [
               "    ChiakiHolepunchDeviceInfo *devices_ps4 = NULL, *devices_ps5 = NULL;",
