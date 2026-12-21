@@ -2,7 +2,8 @@ name: Build webOS IPK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -17,11 +18,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install build dependencies
+        shell: bash
         run: |
+          set -euxo pipefail
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 python3-pip unzip
+          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 unzip
 
-      - name: Install pinned webOS SDK
+      - name: Install webOS SDK
         shell: bash
         run: |
           set -euxo pipefail
@@ -33,68 +36,56 @@ jobs:
           "$SDK_DIR/relocate-sdk.sh"
           echo "TOOLCHAIN_DIR=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Install host Protocol Buffers compiler
+      - name: Install protoc
         shell: bash
         run: |
           set -euxo pipefail
-          PROTOC_VERSION="28.3"
-          curl -fL --retry 3 "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip" -o /tmp/protoc.zip
+          VERSION="28.3"
+          curl -fL --retry 3 "https://github.com/protocolbuffers/protobuf/releases/download/v${VERSION}/protoc-${VERSION}-linux-x86_64.zip" -o /tmp/protoc.zip
           sudo unzip -o /tmp/protoc.zip -d /usr/local bin/protoc 'include/*'
           sudo chmod +x /usr/local/bin/protoc
           echo "/usr/local/bin" >> "$GITHUB_PATH"
-          /usr/local/bin/protoc --version
+          protoc --version
 
-      - name: Set up modern Node.js for webOS CLI
+      - name: Install Node 22 and webOS CLI
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install webOS packaging CLI
+      - name: Install webOS CLI
         shell: bash
         run: |
           set -euxo pipefail
-          node --version
-          npm --version
           npm install --global @webos-tools/cli
-          NODE22_BIN="$(dirname "$(command -v node)")"
-          echo "NODE22_BIN=$NODE22_BIN" >> "$GITHUB_ENV"
-          export PATH="$NODE22_BIN:$PATH"
-          command -v node
+          echo "NODE22_BIN=$(dirname "$(command -v node)")" >> "$GITHUB_ENV"
           node --version
           ares-package --version
 
-      - name: Fetch Chiaki-LG and Chiaki-NG sources
+      - name: Fetch and patch upstream sources
         shell: bash
         run: |
           set -euxo pipefail
           git clone --depth 1 https://github.com/TacticalBill/chiaki-lg.git chiaki-lg
           git clone --depth 1 --recurse-submodules https://github.com/streetpea/chiaki-ng.git chiaki-ng
-          # Upstream build script prepends /usr/bin before PATH, which selects
-          # Ubuntu's legacy Node 12 for ares-package. Keep setup-node's Node 22 first.
-          sed -i 's|export PATH="/usr/bin:/usr/local/bin:$PATH".*|export PATH="${NODE22_BIN}:/usr/local/bin:/usr/bin:$PATH"|' chiaki-lg/build-webos.sh
-          grep -n 'export PATH=' chiaki-lg/build-webos.sh
-          # The upstream MiniUPnP host has intermittent HTTP failures in CI.
-          # Add a verified mirror fallback for the exact 2.2.7 source archive.
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("chiaki-lg/build-webos.sh")
           s = p.read_text()
-          old = '''        wget -qO "/tmp/miniupnpc-$ver.tar.gz" \\
-            "https://miniupnp.tuxfamily.org/files/miniupnpc-$ver.tar.gz"
-'''
-          new = '''        archive="/tmp/miniupnpc-$ver.tar.gz"
-        if ! curl -fL --retry 3 --connect-timeout 20 --max-time 120 \\
-            "https://miniupnp.tuxfamily.org/files/miniupnpc-$ver.tar.gz" -o "$archive"; then
-            curl -fL --retry 3 --connect-timeout 20 --max-time 120 \\
-                "https://ftp.kaist.ac.kr/macports/distfiles/miniupnpc/miniupnpc-$ver.tar.gz" -o "$archive"
-        fi
-        echo "b0c3a27056840fd0ec9328a5a9bac3dc5e0ec6d2e8733349cf577b0aa1e70ac1  $archive" | sha256sum -c -
-'''
-          if old not in s:
-              raise SystemExit("Expected MiniUPnP download block not found; refusing unsafe patch")
-          p.write_text(s.replace(old, new, 1))
+          s = s.replace('export PATH="/usr/bin:/usr/local/bin:$PATH"', 'export PATH="${NODE22_BIN}:/usr/local/bin:/usr/bin:$PATH"')
+          pattern = r'wget -qO "/tmp/miniupnpc-\$ver\.tar\.gz" \\\n\s*"https://miniupnp\.tuxfamily\.org/files/miniupnpc-\$ver\.tar\.gz"'
+          replacement = '''archive="/tmp/miniupnpc-$ver.tar.gz"
+                  if ! curl -fL --retry 3 --connect-timeout 20 --max-time 120 "https://miniupnp.tuxfamily.org/files/miniupnpc-$ver.tar.gz" -o "$archive"; then
+                      curl -fL --retry 3 --connect-timeout 20 --max-time 120 "https://ftp.kaist.ac.kr/macports/distfiles/miniupnpc/miniupnpc-$ver.tar.gz" -o "$archive"
+                  fi
+                  echo "b0c3a27056840fd0ec9328a5a9bac3dc5e0ec6d2e8733349cf577b0aa1e70ac1  $archive" | sha256sum -c -'''
+          s, n = re.subn(pattern, lambda _: replacement, s, count=1)
+          if n != 1:
+              raise SystemExit("MiniUPnP download block did not match; upstream script changed")
+          p.write_text(s)
           PY
-          grep -n -A10 'Building miniupnpc' chiaki-lg/build-webos.sh
+          grep -n 'export PATH=' chiaki-lg/build-webos.sh
+          grep -n -A8 'Building miniupnpc' chiaki-lg/build-webos.sh
 
       - name: Build IPK
         shell: bash
@@ -106,14 +97,14 @@ jobs:
           ./build-webos.sh "$GITHUB_WORKSPACE/chiaki-ng" 2>&1 | tee "$GITHUB_WORKSPACE/build-webos.log"
           shopt -s nullglob
           packages=(build-webos/*.ipk)
-          if [ ${#packages[@]} -eq 0 ]; then
-            echo "Build terminou sem gerar IPK."
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "Build completed without producing an IPK"
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "${packages[@]}" "$GITHUB_WORKSPACE/output/"
 
-      - name: Upload IPK artifact
+      - name: Upload IPK
         uses: actions/upload-artifact@v4
         with:
           name: PS4-AutoConnect-IPK
