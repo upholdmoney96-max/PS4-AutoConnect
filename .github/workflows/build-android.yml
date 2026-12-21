@@ -115,7 +115,7 @@ jobs:
           for key, value in translations.items():
               ET.SubElement(xml, "string", {"name": key}).text = value
           ET.indent(xml, space="    ")
-          (locale / "strings.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\\n' + ET.tostring(xml, encoding="unicode") + "\\n", encoding="utf-8")
+          (locale / "strings.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(xml, encoding="unicode") + "\n", encoding="utf-8")
           print(f"Applied {len(translations)} Brazilian Portuguese strings and made discovery visible in every home style")
           PY
 
