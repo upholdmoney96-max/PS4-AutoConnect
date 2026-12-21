@@ -177,6 +177,14 @@ jobs:
           data["appDescription"] = "Aplicativo independente de Remote Play para PS4 e PS5 em portugues"
           data["version"] = "1.0.0"
           info.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          # The upstream setup screen prints the old Chiaki app directory.
+          # Point its ADB copy instructions at this package's actual app ID.
+          ui_text = ui.read_text(encoding="utf-8")
+          ui_text = ui_text.replace(
+              "applications/org.homebrew.chiaki/",
+              "applications/" + data["id"] + "/"
+          )
+          ui.write_text(ui_text, encoding="utf-8")
           print("Applied PT-BR labels and configured a separate webOS app identity 1.0.0")
           PY
 
