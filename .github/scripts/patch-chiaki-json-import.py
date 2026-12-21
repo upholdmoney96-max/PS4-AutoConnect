@@ -88,14 +88,14 @@ ChiakiImportResult config_try_import_chiaki_json(
     }
 
     /* Keep the IP, PSN account ID, video preferences and other user settings. */
-    json_object_object_add(cfg, "ps5", json_object_new_boolean(FALSE));
+    json_object_object_add(cfg, "ps5", json_object_new_boolean(0));
     json_object_object_add(cfg, "registered_key", json_object_new_string(registered_key));
     json_object_object_add(cfg, "rp_key", json_object_new_string(rp_key));
     json_object_object_add(cfg, "rp_key_type", json_object_new_int(key_type));
     json_object_object_add(cfg, "ps5_mac", json_object_new_string(server_mac));
     struct json_object *wakeup_existing = NULL;
     if (!json_object_object_get_ex(cfg, "wakeup", &wakeup_existing))
-        json_object_object_add(cfg, "wakeup", json_object_new_boolean(TRUE));
+        json_object_object_add(cfg, "wakeup", json_object_new_boolean(1));
 
     struct json_object *account_id_obj = NULL;
     const char *account_id = NULL;
