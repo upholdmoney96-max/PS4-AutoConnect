@@ -72,6 +72,95 @@ jobs:
                   raise SystemExit("IPv6 registration socket pattern not found")
           p.write_text(s, encoding="utf-8")
           print("Patched UDP registration address restoration")
+          # Enable the existing PSN Remote Play registration flow for PS4 as well as PS5.
+          # The native API already supports both console types; this Android JNI wrapper
+          # previously hard-coded PS5, which hid every PS4 from the signed-in account.
+          jni = Path("chiaki-ng/android/app/src/main/cpp/chiaki-jni.c")
+          js = jni.read_text(encoding="utf-8")
+          old = """\tChiakiHolepunchDeviceInfo *devices = NULL;
+\tsize_t count = 0;
+\tChiakiErrorCode err = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devices, &count, &log);
+\tE->ReleaseStringUTFChars(env, token_string, token);
+
+\tjobjectArray result = NULL;
+\tif(err == CHIAKI_ERR_SUCCESS)
+\t{
+\t\tresult = E->NewObjectArray(env, (jsize)count, device_class, NULL);
+\t\tfor(size_t i = 0; i < count; i++)
+\t\t{
+\t\t\tchar duid_hex[2 * sizeof(devices[i].device_uid) + 1];
+\t\t\tfor(size_t j = 0; j < sizeof(devices[i].device_uid); j++)
+\t\t\t\tsnprintf(duid_hex + 2 * j, 3, "%02x", devices[i].device_uid[j]);
+\t\t\tchar name[sizeof(devices[i].device_name) + 1];
+\t\t\tmemcpy(name, devices[i].device_name, sizeof(devices[i].device_name));
+\t\t\tname[sizeof(devices[i].device_name)] = '\\0';
+\t\t\tjobject device = E->NewObject(env, device_class, device_ctor,
+\t\t\t\t\tjnistr_from_ascii(env, name), E->NewStringUTF(env, duid_hex),
+\t\t\t\t\t(jboolean)(devices[i].type == CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5),
+\t\t\t\t\t(jboolean)devices[i].remoteplay_enabled,
+\t\t\t\t\t(jboolean)devices[i].network_wakeup_enabled);
+\t\t\tE->SetObjectArrayElement(env, result, (jsize)i, device);
+\t\t\tE->DeleteLocalRef(env, device);
+\t\t}
+\t\tchiaki_holepunch_free_device_list(&devices);
+\t}
+"""
+          new = """\tChiakiHolepunchDeviceInfo *devices_ps4 = NULL, *devices_ps5 = NULL;
+\tsize_t count_ps4 = 0, count_ps5 = 0;
+\tChiakiErrorCode err_ps4 = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS4, &devices_ps4, &count_ps4, &log);
+\tChiakiErrorCode err_ps5 = chiaki_holepunch_list_devices(token, CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devices_ps5, &count_ps5, &log);
+\tE->ReleaseStringUTFChars(env, token_string, token);
+
+\tjobjectArray result = NULL;
+\tif(err_ps4 == CHIAKI_ERR_SUCCESS || err_ps5 == CHIAKI_ERR_SUCCESS)
+\t{
+\t\tsize_t total = (err_ps4 == CHIAKI_ERR_SUCCESS ? count_ps4 : 0) + (err_ps5 == CHIAKI_ERR_SUCCESS ? count_ps5 : 0);
+\t\tresult = E->NewObjectArray(env, (jsize)total, device_class, NULL);
+\t\tsize_t out = 0;
+\t\tfor(int group = 0; group < 2; group++)
+\t\t{
+\t\t\tChiakiHolepunchDeviceInfo *devices = group == 0 ? devices_ps4 : devices_ps5;
+\t\t\tsize_t count = group == 0 ? (err_ps4 == CHIAKI_ERR_SUCCESS ? count_ps4 : 0) : (err_ps5 == CHIAKI_ERR_SUCCESS ? count_ps5 : 0);
+\t\t\tfor(size_t i = 0; i < count; i++)
+\t\t\t{
+\t\t\t\tchar duid_hex[2 * sizeof(devices[i].device_uid) + 1];
+\t\t\t\tfor(size_t j = 0; j < sizeof(devices[i].device_uid); j++)
+\t\t\t\t\tsnprintf(duid_hex + 2 * j, 3, "%02x", devices[i].device_uid[j]);
+\t\t\t\tchar name[sizeof(devices[i].device_name) + 1];
+\t\t\t\tmemcpy(name, devices[i].device_name, sizeof(devices[i].device_name));
+\t\t\t\tname[sizeof(devices[i].device_name)] = '\\0';
+\t\t\t\tjobject device = E->NewObject(env, device_class, device_ctor,
+\t\t\t\t\t\tjnistr_from_ascii(env, name), E->NewStringUTF(env, duid_hex),
+\t\t\t\t\t\t(jboolean)(devices[i].type == CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5),
+\t\t\t\t\t\t(jboolean)devices[i].remoteplay_enabled,
+\t\t\t\t\t\t(jboolean)devices[i].network_wakeup_enabled);
+\t\t\t\tE->SetObjectArrayElement(env, result, (jsize)out++, device);
+\t\t\t\tE->DeleteLocalRef(env, device);
+\t\t\t}
+\t\t}
+\t}
+\tchiaki_holepunch_free_device_list(&devices_ps4);
+\tchiaki_holepunch_free_device_list(&devices_ps5);
+"""
+          if old not in js:
+              raise SystemExit("Expected PS5-only JNI device-list block was not found")
+          js = js.replace(old, new, 1)
+          jni.write_text(js, encoding="utf-8")
+
+          account = Path("chiaki-ng/android/app/src/main/java/com/metallic/chiaki/common/PsnAccount.kt")
+          a = account.read_text(encoding="utf-8")
+          a = a.replace("/** PS5 consoles of the account with Remote Play enabled */", "/** PS4 and PS5 consoles of the account with Remote Play enabled */")
+          account.write_text(a, encoding="utf-8")
+
+          main = Path("chiaki-ng/android/app/src/main/java/com/metallic/chiaki/main/MainActivity.kt")
+          m = main.read_text(encoding="utf-8")
+          old_gate = "registersOverPsn = { host -> !host.isRegistered && host.isPS5 && viewModel.psnDeviceNamed(host.name) != null }"
+          new_gate = "registersOverPsn = { host -> !host.isRegistered && viewModel.psnDeviceNamed(host.name) != null }"
+          if old_gate not in m:
+              raise SystemExit("PSN registration eligibility gate not found")
+          main.write_text(m.replace(old_gate, new_gate, 1), encoding="utf-8")
+          print("Enabled PS4 + PS5 PSN device listing and no-PIN registration route")
+
           PY
 
 
