@@ -39,3 +39,18 @@ O cliente de streaming é baseado em [TacticalBill/chiaki-lg](https://github.com
 2. Adaptar identidade/interface do aplicativo sem remover avisos e créditos das licenças.
 3. Implementar descoberta local do PS4 e preenchimento automático do IP.
 4. Investigar integração PSN suportada pelo Chiaki-NG para reduzir passos manuais de pareamento, sem burlar a autenticação.
+
+
+## Importar o arquivo chiaki-settings.json (PS4)
+
+A compilação também aplica um importador para o formato JSON nativo do Chiaki:
+
+1. Copie **chiaki-settings.json** para a pasta do aplicativo na TV:
+   `/media/developer/apps/usr/palm/applications/org.homebrew.chiaki/`
+2. Abra o PS4 AutoConnect, informe o IP local do PS4 e selecione **Importar config.**
+3. O app importa `rp_regist_key`, `rp_key`, `rp_key_type` e o MAC do console para `config.json`. O arquivo original é renomeado para `.imported` após a importação.
+4. O IP já informado é preservado; o JSON não contém o endereço IP do PS4.
+
+**Limitação importante:** este export JSON não inclui o PSN Account-ID. O cliente atual precisa desse identificador para montar a sessão Remote Play. Se ele já estiver salvo no `config.json`, será preservado; caso contrário, o app avisará que as chaves foram importadas, mas ainda falta o PSN Account-ID. Não é necessário registrar novamente nem fornecer um novo PIN para importar as chaves existentes, mas o identificador da conta ainda precisa ser obtido por um fluxo legítimo do PSN/Chiaki.
+
+O arquivo contém credenciais privadas. Não o envie ao GitHub nem compartilhe publicamente.
