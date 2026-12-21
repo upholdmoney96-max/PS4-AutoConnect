@@ -155,6 +155,15 @@ if "config_try_import_chiaki_json(json_path" not in ui:
                     'Chiaki settings JSON not found. Copy chiaki-settings.json to the TV first.')
     ui = ui.replace('Import failed: could not parse chiaki-ng INI.',
                     'Import failed: invalid Chiaki settings JSON or INI.')
+    account_case = r"""                        case CI_SUCCESS_NEEDS_ACCOUNT_ID:
+                            snprintf(msg, sizeof(msg), "Keys imported. PSN Account-ID is missing; connection needs it.");
+                            ui_reload_cfg(cfg, config_path);
+                            if (cfg && cfg->host && cfg->host[0])
+                                snprintf(ip, sizeof(ip), "%s", cfg->host);
+                            break;
+"""
+    if "case CI_SUCCESS_NEEDS_ACCOUNT_ID:" not in ui:
+        ui = ui.replace("                        case CI_SUCCESS:\\n", account_case + "                        case CI_SUCCESS:\\n", 1)
     uifile.write_text(ui, encoding="utf-8")
 
 print("Added native chiaki-settings.json importer and UI fallback.")
