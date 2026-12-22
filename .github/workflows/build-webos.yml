@@ -204,7 +204,7 @@ jobs:
           python3 .github/scripts/patch-chiaki-json-import.py
           grep -n "config_try_import_chiaki_json" chiaki-lg/src/config_import.c chiaki-lg/src/ui.c
           python3 .github/scripts/patch-webos-runtime.py
-          grep -n "br.com.ps4autoconnect" chiaki-lg/src/main.c
+          grep -n "com.pulseplay.remote" chiaki-lg/src/main.c
           grep -n "CURLOPT_SSL_VERIFYPEER" chiaki-lg/src/main.c
           python3 .github/scripts/patch-pulseplay-ui.py
           grep -n "PULSEPLAY" chiaki-lg/src/ui.c | head
