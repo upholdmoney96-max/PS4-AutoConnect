@@ -306,6 +306,18 @@ void home_open_settings_panel(int panel) {
                  "        if (synthetic_ps4) snprintf(h.addr, sizeof(h.addr), \"psn:primary-ps4\");\n"
                  "        h.is_ps5 = d->ps5;")
 
+    # Never prefer old local PIN records in NovaPlay. Only PSN-discovered consoles are shown/used.
+    replace_once(app_source,
+                 "        h->route = !lan || (psn && psn->prefer_psn) ? ROUTE_PSN : ROUTE_LAN; /* the PIN pairing first */",
+                 "        if (!psn) { g_host_count--; continue; } /* no PSN route: do not expose a local PIN-only host */\n"
+                 "        h->addr = \"via PSN\";\n"
+                 "        h->firmware = \"\";\n"
+                 "        h->running = \"\";\n"
+                 "        h->state = HOST_UNKNOWN;\n"
+                 "        h->lan = false;\n"
+                 "        h->psn = true;\n"
+                 "        h->route = ROUTE_PSN; /* account-based Remote Play only */")
+
     # Basic identity artwork is original NovaPlay artwork, not a renamed Hotaru logo.
     # Keep upstream LICENSE and source attribution files intact (AGPL-3.0).
     print("NovaPlay patch applied: native dashboard, Portuguese labels, independent app ID.")
