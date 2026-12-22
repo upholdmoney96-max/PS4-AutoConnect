@@ -7,7 +7,21 @@ ROOT = Path("chiaki-lg")
 ui = ROOT / "src/ui.c"
 src = ui.read_text(encoding="utf-8")
 start = src.index("static void render_setup_screen(")
-end = src.index("static int ui_log_level_from_string(", start)
+# Replace only render_setup_screen; preserve settings enums, option tables,
+# and every helper that follows it in upstream ui.c.
+brace = src.index("{", start)
+depth = 0
+end = None
+for pos in range(brace, len(src)):
+    if src[pos] == "{":
+        depth += 1
+    elif src[pos] == "}":
+        depth -= 1
+        if depth == 0:
+            end = pos + 1
+            break
+if end is None:
+    raise SystemExit("Could not locate end of render_setup_screen")
 
 replacement = r'''
 static void render_setup_screen(SDL_Renderer *r, const char *status,
