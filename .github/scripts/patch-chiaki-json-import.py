@@ -142,13 +142,13 @@ ChiakiImportResult config_try_import_chiaki_json(
 
 ui = uifile.read_text(encoding="utf-8")
 old = 'ChiakiImportResult res = config_try_import_chiaki_ini(ini_path, config_path);'
-new = old + f'''
+new = old + '''
                         if (res == CI_FILE_NOT_FOUND) {
                             char json_path[512];
                             snprintf(json_path, sizeof(json_path),
-                                     "/media/developer/apps/usr/palm/applications/{app_id}/chiaki-settings.json");
+                                     "/media/developer/apps/usr/palm/applications/__APP_ID__/chiaki-settings.json");
                             res = config_try_import_chiaki_json(json_path, config_path);
-                        }'''
+                        }'''.replace("__APP_ID__", app_id)
 if "config_try_import_chiaki_json(json_path" not in ui:
     if old not in ui:
         raise SystemExit("Could not locate Import Config handler in ui.c")
