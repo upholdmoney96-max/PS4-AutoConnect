@@ -379,13 +379,13 @@ void home_open_settings_panel(int panel) {
             '"Mantenha a tela de vinculação aberta no console. O processo leva alguns segundos."',
         '"Signing in"': '"Entrando na PSN"',
         '"Sign in with your phone"': '"Entrar usando o celular"',
-        '"Scan the code with your phone\\'s camera"': '"Leia o QR Code com a câmera do celular"',
+        "\"Scan the code with your phone's camera\"": '"Leia o QR Code com a câmera do celular"',
         '"Sign in to PlayStation Network"': '"Entre na PlayStation Network"',
-        '"Scan with your phone\\'s camera"': '"Escaneie com a câmera do celular"',
+        "\"Scan with your phone's camera\"": '"Escaneie com a câmera do celular"',
         '"ADD A CONSOLE"': '"ADICIONAR CONSOLE"',
         '"Found %s on this network, so its address is filled in. Another console? "':
             '"Encontramos %s nesta rede e preenchemos o endereço. Outro console? "',
-        '"The pad types it, so do the remote\\'s number keys"':
+        "\"The pad types it, so do the remote's number keys\"":
             '"Use o controle para digitar ou as teclas numéricas do controle remoto."',
     })
     replace_many(hotaru / "src/ui/stream_menu.c", {
