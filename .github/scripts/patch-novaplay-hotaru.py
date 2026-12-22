@@ -50,7 +50,7 @@ def make_icon(path: Path, side: int) -> None:
     glow = glow.filter(ImageFilter.GaussianBlur(max(2, int(side*.025))))
     im = Image.alpha_composite(im, glow)
     draw = ImageDraw.Draw(im)
-    # NC monogram
+    # PS4 monogram
     font = None
     for candidate in ("/System/Library/Fonts/Supplemental/Arial Bold.ttf",
                       "/Library/Fonts/Arial Bold.ttf",
@@ -64,7 +64,7 @@ def make_icon(path: Path, side: int) -> None:
         bbox = draw.textbbox((0, 0), "PS4", font=font, stroke_width=0)
         x = (side - (bbox[2]-bbox[0])) // 2 - bbox[0]
         y = (side - (bbox[3]-bbox[1])) // 2 - bbox[1] - int(side*.02)
-        draw.text((x, y), "NC", font=font, fill=(255, 255, 255, 255))
+        draw.text((x, y), "PS4", font=font, fill=(255, 255, 255, 255))
     else:
         draw.line((side*.33, side*.68, side*.33, side*.32), fill="white", width=int(side*.07))
         draw.line((side*.33, side*.32, side*.67, side*.68), fill="white", width=int(side*.07))
