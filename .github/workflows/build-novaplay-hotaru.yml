@@ -5,37 +5,44 @@ on:
     branches: [novaplay-hotaru-rebuild]
     paths:
       - ".github/workflows/build-novaplay-hotaru.yml"
-      - ".github/scripts/patch-novaplay-hotaru.py"
+      - ".github/scripts/**"
       - "hotaru-patches/**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep an active native build alive when another commit is pushed.
-# GitHub's default concurrency cancellation was interrupting the long ARM toolchain build.
+# Isolate each run so a newer commit cannot cancel a native build already in progress.
 concurrency:
-  # Each build gets its own group; pending builds must not replace one another.
   group: novaplay-hotaru-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Native NovaPlay webOS IPK
-    runs-on: macos-latest
+    name: Native NovaPlay webOS IPK (Linux ARM64)
+    # The webOS SDK and ares-cli-rs both publish native Linux ARM64 builds.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     steps:
       - name: Check out NovaPlay integration
         uses: actions/checkout@v4
 
-      - name: Install host tools
-        run: brew install sdl2 pkg-config cmake jq
+      - name: Verify the runner architecture and install host tools
+        run: |
+          set -euxo pipefail
+          test "$(uname -s)-$(uname -m)" = "Linux-aarch64"
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake pkg-config libsdl2-dev jq python3-pil \
+            curl git perl libdigest-sha-perl
+          uname -a
+          df -h /
 
       - name: Cache webOS SDK
         uses: actions/cache@v4
         with:
           path: ~/webos-sdk
-          key: novaplay-webos-sdk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
+          key: novaplay-webos-sdk-linux-arm64-d7ed7ee6-ares070
 
       - name: Get pinned Hotaru native base
         run: |
@@ -43,19 +50,17 @@ jobs:
           git -C hotaru checkout 9f80f93820af958cc08d7721824fba0bfa38490f
           git -C hotaru submodule update --init --recursive
 
-      - name: Install artwork helper
-        run: python3 -m pip install --user Pillow
-
       - name: Apply NovaPlay dashboard and branding to Hotaru
         run: |
           python3 -m py_compile .github/scripts/patch-novaplay-hotaru.py
           python3 .github/scripts/patch-novaplay-hotaru.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/hotaru"
           grep -q 'com.novaplay.tv' hotaru/appinfo.json
           grep -q 'novaplay_home_create' hotaru/src/ui/home.c
+          test -s hotaru/src/ui/novaplay_home.c
+          test -s hotaru/src/net/novaplay_import_server.c
 
-      - name: Install the webOS SDK
-        working-directory: hotaru
-        run: scripts/webos-sdk.sh
+      - name: Install the webOS Linux ARM64 SDK
+        run: .github/scripts/install-webos-sdk-linux-arm64.sh
 
       - name: Cache native libchiaki and dependencies
         id: chiaki
@@ -64,20 +69,24 @@ jobs:
           path: |
             hotaru/out/chiaki-lib-staging
             hotaru/out/chiaki-lib-build
-          key: novaplay-libchiaki-${{ runner.arch }}-43728af2e639fecb8a7af1cd68c29820a40de973-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
+          key: novaplay-libchiaki-linux-arm64-43728af2e639fecb8a7af1cd68c29820a40de973-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
 
       - name: Build libchiaki for webOS
         if: steps.chiaki.outputs.cache-hit != 'true'
         working-directory: hotaru
         run: |
           scripts/chiaki-lib-build-webos.sh
-          test -f out/chiaki-lib-staging/lib/libchiaki.a
-          test -f out/chiaki-lib-staging/lib/libjson-c.a
+          test -s out/chiaki-lib-staging/lib/libchiaki.a
+          test -s out/chiaki-lib-staging/lib/libjson-c.a
+          test -s out/chiaki-lib-staging/include/json-c/json.h
 
       - name: Build native NovaPlay IPK
         working-directory: hotaru
+        env:
+          ARES_BIN: ${{ runner.temp }}/../webos-sdk/bin/ares-cli-rs-v0.7.0-linux-aarch64
         run: |
-          ./build.sh
+          set -euxo pipefail
+          ARES_BIN="$HOME/webos-sdk/bin/ares-cli-rs-v0.7.0-linux-aarch64" ./build.sh
           IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.tv_3.0.0_arm.ipk' -print -quit)"
           test -n "$IPK"
           ar t "$IPK"
@@ -86,8 +95,8 @@ jobs:
           if [ ! -s /tmp/novaplay-appinfo.json ]; then
             ar p "$IPK" data.tar.gz | tar -xzOf - appinfo.json > /tmp/novaplay-appinfo.json
           fi
-          jq -e '.id == "com.novaplay.tv" and .title == "NovaPlay" and .version == "3.0.0"' /tmp/novaplay-appinfo.json
-          shasum -a 256 "$IPK" | tee "$IPK.sha256"
+          jq -e '.id == "com.novaplay.tv" and .title == "NovaPlay" and .version == "3.0.0" and .type == "native"' /tmp/novaplay-appinfo.json
+          sha256sum "$IPK" | tee "$IPK.sha256"
           echo "IPK=$IPK" >> "$GITHUB_ENV"
 
       - name: Upload NovaPlay IPK
