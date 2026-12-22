@@ -48,30 +48,49 @@ def make_icon(path: Path, side: int) -> None:
                          outline=(0, 140, 255, 170), width=max(5, int(side*.04)))
     glow = glow.filter(ImageFilter.GaussianBlur(max(2, int(side*.025))))
     im = Image.alpha_composite(im, glow)
-    draw = ImageDraw.Draw(im)
 
-    # PlayStation-inspired PS monogram: upright P with the flowing S beneath it.
+    # Clean PlayStation-style PS monogram, drawn as filled vector silhouettes.
+    import aggdraw
     scale = side / 512.0
-    def pt(x, y):
-        return (int(x * scale), int(y * scale))
+    layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    ctx = aggdraw.Draw(layer)
+    def path_from(commands):
+        p = aggdraw.Path()
+        for op, vals in commands:
+            vals = [v * scale for v in vals]
+            getattr(p, op)(*vals)
+        return p
     white = (255, 255, 255, 255)
-    width = max(5, int(side * .105))
-    # P stem and bowl.
-    draw.line([pt(190, 132), pt(190, 345)], fill=white, width=width)
-    draw.line([pt(190, 132), pt(275, 132), pt(315, 151), pt(331, 183),
-               pt(326, 215), pt(302, 237), pt(267, 247), pt(190, 247)],
-              fill=white, width=width, joint="curve")
-    # Flowing S ribbon, rendered as a smooth polyline.
-    s_curve = [
-        pt(325, 270), pt(292, 259), pt(255, 260), pt(218, 274),
-        pt(185, 296), pt(162, 320), pt(158, 344), pt(177, 359),
-        pt(211, 361), pt(250, 350), pt(290, 333), pt(329, 318),
-        pt(354, 318), pt(365, 331), pt(357, 345), pt(333, 357)
-    ]
-    draw.line(s_curve, fill=white, width=max(4, int(side * .075)), joint="curve")
-    # Small baseline accent completes the familiar PS mark silhouette.
-    draw.line([pt(145, 379), pt(350, 379)], fill=(255, 255, 255, 225),
-              width=max(3, int(side * .018)))
+    # Upright P: solid stem and rounded upper bowl with a blue counter.
+    p_outer = path_from([
+        ("moveto", [174, 112]), ("lineto", [245, 112]),
+        ("curveto", [332, 112, 365, 145, 365, 202]),
+        ("curveto", [365, 260, 322, 289, 245, 289]),
+        ("lineto", [222, 289]), ("lineto", [222, 385]),
+        ("lineto", [174, 385]), ("close", [])
+    ])
+    ctx.path(p_outer, aggdraw.Brush(white))
+    p_inner = path_from([
+        ("moveto", [222, 158]), ("lineto", [247, 158]),
+        ("curveto", [292, 158, 315, 169, 315, 202]),
+        ("curveto", [315, 233, 292, 243, 247, 243]),
+        ("lineto", [222, 243]), ("close", [])
+    ])
+    ctx.path(p_inner, aggdraw.Brush((5, 37, 105, 255)))
+    ctx.flush()
+    # Sweeping S ribbon beneath the P.
+    ribbon = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    rd = ImageDraw.Draw(ribbon)
+    pts = [(322, 270), (286, 255), (247, 258), (207, 274),
+           (171, 299), (151, 324), (157, 347), (181, 361),
+           (220, 358), (263, 342), (306, 324), (343, 314),
+           (365, 321), (369, 339), (352, 355), (324, 366)]
+    pts = [(int(x*scale), int(y*scale)) for x,y in pts]
+    rd.line(pts, fill=white, width=max(5, int(side*.068)), joint="curve")
+    # Smooth the ribbon joins at icon resolution.
+    ribbon = ribbon.filter(ImageFilter.GaussianBlur(max(0.4, side*.0015)))
+    im = Image.alpha_composite(im, layer)
+    im = Image.alpha_composite(im, ribbon)
     im.save(path)
 
 def main() -> None:
