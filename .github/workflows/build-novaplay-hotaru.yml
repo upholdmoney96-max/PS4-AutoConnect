@@ -1,0 +1,98 @@
+name: Build NovaPlay for LG webOS (Hotaru base)
+
+on:
+  push:
+    branches: [novaplay-hotaru-rebuild]
+    paths:
+      - ".github/workflows/build-novaplay-hotaru.yml"
+      - ".github/scripts/patch-novaplay-hotaru.py"
+      - "hotaru-patches/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novaplay-hotaru-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Native NovaPlay webOS IPK
+    runs-on: macos-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out NovaPlay integration
+        uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: brew install sdl2 pkg-config cmake jq
+
+      - name: Cache webOS SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/webos-sdk
+          key: novaplay-webos-sdk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
+
+      - name: Get pinned Hotaru native base
+        run: |
+          git clone https://github.com/renjfk/hotaru-webos.git hotaru
+          git -C hotaru checkout 9f80f93820af958cc08d7721824fba0bfa38490f
+          git -C hotaru submodule update --init --recursive
+
+      - name: Install artwork helper
+        run: python3 -m pip install --user Pillow
+
+      - name: Apply NovaPlay dashboard and branding to Hotaru
+        run: |
+          python3 -m py_compile .github/scripts/patch-novaplay-hotaru.py
+          python3 .github/scripts/patch-novaplay-hotaru.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/hotaru"
+          grep -q 'com.novaplay.tv' hotaru/appinfo.json
+          grep -q 'novaplay_home_create' hotaru/src/ui/home.c
+
+      - name: Install the webOS SDK
+        working-directory: hotaru
+        run: scripts/webos-sdk.sh
+
+      - name: Cache native libchiaki and dependencies
+        id: chiaki
+        uses: actions/cache@v4
+        with:
+          path:
+            hotaru/out/chiaki-lib-staging
+            hotaru/out/chiaki-lib-build
+          key: novaplay-libchiaki-${{ runner.arch }}-43728af2e639fecb8a7af1cd68c29820a40de973-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
+
+      - name: Build libchiaki for webOS
+        if: steps.chiaki.outputs.cache-hit != 'true'
+        working-directory: hotaru
+        run: |
+          scripts/chiaki-lib-build-webos.sh
+          test -f out/chiaki-lib-staging/lib/libchiaki.a
+          test -f out/chiaki-lib-staging/lib/libjson-c.a
+
+      - name: Build native NovaPlay IPK
+        working-directory: hotaru
+        run: |
+          ./build.sh
+          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.tv_3.0.0_arm.ipk' -print -quit)"
+          test -n "$IPK"
+          ar t "$IPK"
+          ar p "$IPK" data.tar.gz | tar -tzf - | grep -E '(^|/)appinfo.json$'
+          ar p "$IPK" data.tar.gz | tar -xzOf - ./appinfo.json > /tmp/novaplay-appinfo.json || true
+          if [ ! -s /tmp/novaplay-appinfo.json ]; then
+            ar p "$IPK" data.tar.gz | tar -xzOf - appinfo.json > /tmp/novaplay-appinfo.json
+          fi
+          jq -e '.id == "com.novaplay.tv" and .title == "NovaPlay" and .version == "3.0.0"' /tmp/novaplay-appinfo.json
+          shasum -a 256 "$IPK" | tee "$IPK.sha256"
+          echo "IPK=$IPK" >> "$GITHUB_ENV"
+
+      - name: Upload NovaPlay IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaPlay-webOS-3.0.0
+          path: |
+            hotaru/${{ env.IPK }}
+            hotaru/${{ env.IPK }}.sha256
+          if-no-files-found: error
+          retention-days: 14
