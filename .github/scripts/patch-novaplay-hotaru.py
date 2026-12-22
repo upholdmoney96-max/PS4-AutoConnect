@@ -97,8 +97,8 @@ def main() -> None:
         "requiredPermissions": ["network.http", "network.https"],
     })
     appinfo_path.write_text(json.dumps(appinfo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    make_icon(hotaru / "icon.png", 512)
-    make_icon(hotaru / "largeIcon.png", 1024)
+    make_icon(hotaru / "assets/icon.png", 512)
+    make_icon(hotaru / "assets/largeIcon.png", 1024)
 
     # Integrate the new dashboard with the existing native Home state machine.
     home = hotaru / "src/ui/home.c"
