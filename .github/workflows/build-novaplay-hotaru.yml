@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 
-# Isolate each run so a newer commit cannot cancel a native build already in progress.
+# Standalone NovaPlay Connect executable; no Hotaru launcher is shipped.
 concurrency:
   group: novaplay-hotaru-${{ github.run_id }}
   cancel-in-progress: false
