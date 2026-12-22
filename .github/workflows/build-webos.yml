@@ -2,9 +2,10 @@ name: Build NovaPlay native webOS IPK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/audio-eq-wired-stream]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
+      - "scripts/patch-audio-controls.py"
       - ".github/workflows/build-webos.yml"
       - "README.md"
   workflow_dispatch:
@@ -49,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch-novaplay-hotaru.py hotaru
+          python3 scripts/patch-audio-controls.py hotaru
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -56,7 +58,7 @@ jobs:
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.novaplay.tv", d
           assert d["title"] == "NovaPlay", d
-          assert d["version"] == "3.0.2", d
+          assert d["version"] == "3.0.3", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
 
@@ -95,9 +97,9 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/NovaPlay-3.0.2-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/NovaPlay-3.0.2-arm.ipk"
+          ar x "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk"
           test -f control.tar.gz
           test -f data.tar.gz
           tar -xOf control.tar.gz ./control > control.txt || tar -xOf control.tar.gz control > control.txt
@@ -109,19 +111,19 @@ jobs:
           d = json.load(open("appinfo.json", encoding="utf-8"))
           assert d["id"] == "com.novaplay.tv", d
           assert d["title"] == "NovaPlay", d
-          assert d["version"] == "3.0.2", d
+          assert d["version"] == "3.0.3", d
           print("Verified IPK:", d["id"], d["title"], d["version"])
           PY
           cd "$GITHUB_WORKSPACE/output"
-          shasum -a 256 NovaPlay-3.0.2-arm.ipk > NovaPlay-3.0.2-arm.ipk.sha256
+          shasum -a 256 NovaPlay-3.0.3-arm.ipk > NovaPlay-3.0.3-arm.ipk.sha256
           ls -lh *
 
       - name: Upload NovaPlay native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPlay-native-webOS-3.0.2
+          name: NovaPlay-native-webOS-3.0.3
           path: |
-            output/NovaPlay-3.0.2-arm.ipk
-            output/NovaPlay-3.0.2-arm.ipk.sha256
+            output/NovaPlay-3.0.3-arm.ipk
+            output/NovaPlay-3.0.3-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
