@@ -12,7 +12,8 @@ on:
 permissions:
   contents: read
 
-# Standalone PS4 executable; no Hotaru launcher is shipped.\n# Rebuild after the 1080p60 streaming and low-latency patch.\n# Trigger rebuild after narrowing the video-feeder patch.
+# Standalone PS4 executable; no Hotaru launcher is shipped.
+# Rebuild with corrected PS4 executable target and native strip command.\n# Rebuild after the 1080p60 streaming and low-latency patch.\n# Trigger rebuild after narrowing the video-feeder patch.
 concurrency:
   group: novaplay-hotaru-${{ github.run_id }}
   cancel-in-progress: false
