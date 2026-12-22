@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import shutil
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path("chiaki-lg")
 ui = ROOT / "src/ui.c"
@@ -71,7 +72,7 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
     draw_text(r, 292, 364, "STREAMING LOCAL DE BAIXA LATENCIA", 2);
 
     /* Account / credential cards */
-    set_color(r, 0x0d, 0x234, 0x53, 0xff);
+    set_color(r, 0x0d, 0x23, 0x53, 0xff);
     fill_rounded_rect(r, 116, 478, 742, 112, 18);
     set_color(r, 0x00, 0x9d, 0xff, 0xff);
     fill_rect(r, 116, 478, 5, 112);
@@ -80,7 +81,7 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
     set_color(r, 0x8f, 0xb7, 0xef, 0xff);
     draw_text(r, 148, 540, "PSN: CONFIGURACAO LOCAL", 2);
 
-    set_color(r, 0x0d, 0x234, 0x53, 0xff);
+    set_color(r, 0x0d, 0x23, 0x53, 0xff);
     fill_rounded_rect(r, 116, 612, 742, 112, 18);
     set_color(r, has_keys ? 0x00 : 0xf0,
                  has_keys ? 0xd8 : 0x9c,
@@ -173,10 +174,50 @@ data["iconColor"] = "#007BFF"
 data["splashColor"] = "#030616"
 info.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-# Replace the original upstream artwork with PulsePlay assets supplied in repo.
+# Generate original PulsePlay artwork during CI (no upstream artwork reused).
 art = ROOT / "packaging"
-for name in ("icon.png", "largeIcon.png"):
-    shutil.copyfile(Path(".github/assets/pulseplay-icon.png"), art / name)
-shutil.copyfile(Path(".github/assets/pulseplay-cover.png"), art / "pulseplay-cover.png")
+art.mkdir(parents=True, exist_ok=True)
+font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+font_regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
-print("Applied PulsePlay 2.0.0 dashboard, branding, icon and cover.")
+icon = Image.new("RGB", (512, 512), (3, 6, 22))
+pix = icon.load()
+for y in range(512):
+    for x in range(512):
+        glow = max(0.0, 1.0 - (((x-260)**2 + (y-220)**2) ** 0.5) / 430)
+        pix[x, y] = (int(3+10*glow), int(7+28*glow), int(24+95*glow))
+d = ImageDraw.Draw(icon)
+d.rounded_rectangle((24, 24, 488, 488), radius=110, outline=(0, 158, 255), width=14)
+d.ellipse((90, 75, 422, 407), outline=(0, 112, 255), width=12)
+d.arc((58, 52, 454, 448), 205, 335, fill=(155, 45, 255), width=16)
+f = ImageFont.truetype(font_bold, 270)
+bbox = d.textbbox((0,0), "P", font=f)
+d.text(((512-(bbox[2]-bbox[0]))/2, 70), "P", font=f, fill=(245, 250, 255), stroke_width=2, stroke_fill=(0, 145, 255))
+icon.save(art / "icon.png", optimize=True)
+icon.resize((512,512)).save(art / "largeIcon.png", optimize=True)
+
+cover = Image.new("RGB", (1920,1080), (3,6,22))
+cp = cover.load()
+for y in range(1080):
+    for x in range(1920):
+        g = max(0.0, 1.0 - (((x-1450)**2 + (y-450)**2) ** 0.5) / 1250)
+        cp[x,y] = (int(3+4*g), int(7+24*g), int(22+95*g))
+cd = ImageDraw.Draw(cover)
+for k in range(6):
+    cd.arc((760-k*45, 40-k*35, 2010+k*40, 1000+k*35), 185, 345, fill=(0, max(40,150-k*15), 255), width=5)
+cd.rounded_rectangle((120,140,560,580), radius=90, fill=(7,24,68), outline=(0,145,255), width=12)
+cf = ImageFont.truetype(font_bold, 330)
+bb = cd.textbbox((0,0), "P", font=cf)
+cd.text(((680-(bb[2]-bb[0]))/2+0, 150), "P", font=cf, fill=(245,250,255), stroke_width=3, stroke_fill=(0,145,255))
+title = ImageFont.truetype(font_bold, 126)
+sub = ImageFont.truetype(font_regular, 42)
+cd.text((650, 260), "PULSEPLAY", font=title, fill=(245,250,255), stroke_width=2, stroke_fill=(0,90,220))
+cd.text((660, 425), "REMOTE PLAY  /  PS4 + PS5", font=sub, fill=(125,185,255))
+cd.rounded_rectangle((650, 590, 1700, 760), radius=34, fill=(7,20,54), outline=(0,110,230), width=6)
+cd.text((710, 640), "SEU CONSOLE NA TELA GRANDE", font=ImageFont.truetype(font_bold, 48), fill=(235,245,255))
+# Controller silhouette, intentionally generic.
+cd.rounded_rectangle((1130, 825, 1670, 990), radius=75, fill=(8,14,32), outline=(0,130,255), width=8)
+cd.ellipse((1210, 870, 1290, 950), fill=(20,34,65), outline=(120,180,255), width=5)
+cd.ellipse((1490, 870, 1570, 950), fill=(20,34,65), outline=(120,180,255), width=5)
+cover.save(art / "pulseplay-cover.png", optimize=True)
+print("Applied PulsePlay 2.0.0 dashboard, original icon and cover.")
