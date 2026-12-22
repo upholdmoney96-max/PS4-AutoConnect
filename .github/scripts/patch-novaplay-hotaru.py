@@ -93,7 +93,7 @@ def main() -> None:
         "main": "novaplay-connect",
         "title": "NovaPlay Connect",
         "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
@@ -277,6 +277,32 @@ void home_open_settings_panel(int panel) {
     main_source = hotaru / "src/main.c"
     replace_once(main_source, 'if (!getenv("HOTARU_NO_SPLASH")) splash_show();',
                  '/* NovaPlay Connect opens directly in its own native dashboard. */')
+
+
+    # Scrub remaining product-name strings from native app source. Keep the upstream
+    # license and third-party notices untouched; they must retain source attribution.
+    for source in (hotaru / "src").rglob("*"):
+        if not source.is_file() or source.suffix not in {".c", ".h"}:
+            continue
+        text = source.read_text(encoding="utf-8")
+        cleaned = text
+        for old, new in {
+            "Hotaru": "NovaPlay Connect",
+            "hotaru/": "novaplay-connect/",
+            "com.renjfk.hotaru": "com.novaplay.connect",
+            "/tmp/hotaru": "/tmp/novaplay-connect",
+            "hotaru.conf": "novaplay-connect.conf",
+            "HOTARU_CONFIG_DIR": "NOVAPLAY_CONNECT_CONFIG_DIR",
+            "HOTARU_INPUT_DIR": "NOVAPLAY_CONNECT_INPUT_DIR",
+            "HOTARU_SYS_INPUT_DIR": "NOVAPLAY_CONNECT_SYS_INPUT_DIR",
+            "HOTARU_UPDATE_LATEST": "NOVAPLAY_CONNECT_UPDATE_LATEST",
+            "HOTARU_PROBE": "NOVAPLAY_CONNECT_PROBE",
+            "HOTARU_SPLASH_MS": "NOVAPLAY_CONNECT_SPLASH_MS",
+            "HOTARU_ASSETS_DIR": "NOVAPLAY_CONNECT_ASSETS_DIR",
+        }.items():
+            cleaned = cleaned.replace(old, new)
+        if cleaned != text:
+            source.write_text(cleaned, encoding="utf-8")
 
     cmake = hotaru / "CMakeLists.txt"
     replace_many(cmake, {
