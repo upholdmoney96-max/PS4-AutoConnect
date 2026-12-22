@@ -611,6 +611,15 @@ static bool psn_discovery_merge(void) {
 
     write_icon(root)
 
+    # Verify both launcher assets that appinfo.json points to, not just the source artwork.
+    for asset_key in ("icon", "largeIcon"):
+        asset = root / info[asset_key]
+        if not asset.is_file():
+            raise RuntimeError(f"Missing launcher asset: {asset}")
+        with Image.open(asset) as im:
+            if im.size != (512, 512) or im.mode not in ("RGB", "RGBA"):
+                raise RuntimeError(f"Invalid {asset_key}: {im.size} {im.mode}")
+
     # Assert the actual package identity and the key branded strings before CI builds.
     final_info = json.loads(info_path.read_text(encoding="utf-8"))
     assert final_info["id"] == APP_ID and final_info["title"] == APP_TITLE
