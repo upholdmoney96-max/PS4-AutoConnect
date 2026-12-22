@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Apply NovaPlay's UI/branding port to the native Hotaru webOS client.
 
-Hotaru remains the native C/LVGL + libchiaki engine (AGPL-3.0). This patch
-replaces the entry screen with the PS4 AutoConnect dashboard and uses the
-native PSN-only account discovery and streaming paths. The PIN-pairing and JSON-import paths are not exposed.
+NovaPlay Connect is packaged as its own native C/LVGL webOS executable.
+It reuses the tested Chiaki Remote Play/session transport and webOS media
+integration, but does not package or launch a separate Hotaru application.
+The PSN-only account discovery and streaming paths are retained.
 """
 from __future__ import annotations
 
@@ -89,16 +90,17 @@ def main() -> None:
     appinfo = json.loads(appinfo_path.read_text(encoding="utf-8"))
     appinfo.update({
         "id": "com.novaplay.connect",
+        "main": "novaplay-connect",
         "title": "NovaPlay Connect",
         "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
     })
     appinfo_path.write_text(json.dumps(appinfo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    make_icon(hotaru / "assets/icon.png", 512)
-    make_icon(hotaru / "assets/largeIcon.png", 1024)
+    make_icon(hotaru / "assets/icon.png", 192)
+    make_icon(hotaru / "assets/largeIcon.png", 512)
 
     # Integrate the new dashboard with the existing native Home state machine.
     home = hotaru / "src/ui/home.c"
@@ -242,6 +244,59 @@ void home_open_settings_panel(int panel) {
         '#define UPDATE_REPO "upholdmoney96-max/PS4-AutoConnect"',
     })
 
+
+    cmake = hotaru / "CMakeLists.txt"
+    replace_many(cmake, {
+        "project(hotaru VERSION": "project(novaplay-connect VERSION",
+        "add_executable(hotaru \${HOTARU_SOURCES})": "add_executable(novaplay-connect \${HOTARU_SOURCES})",
+        "target_compile_options(hotaru PRIVATE": "target_compile_options(novaplay-connect PRIVATE",
+        "target_compile_definitions(hotaru PRIVATE": "target_compile_definitions(novaplay-connect PRIVATE",
+        "target_include_directories(hotaru SYSTEM PRIVATE": "target_include_directories(novaplay-connect SYSTEM PRIVATE",
+        "target_link_libraries(hotaru PRIVATE": "target_link_libraries(novaplay-connect PRIVATE",
+        "install(TARGETS hotaru RUNTIME": "install(TARGETS novaplay-connect RUNTIME",
+        "add_custom_target(hotaru-package": "add_custom_target(novaplay-connect-package",
+        "install(DIRECTORY assets/devices DESTINATION assets)": (
+            "install(FILES assets/devices/ps5.png assets/devices/ps4.png "
+            "assets/devices/ds4.png assets/devices/unknown.png DESTINATION assets/devices)"
+        ),
+    })
+    replace_once(cmake, "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra)",
+                 "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra -Os -ffunction-sections -fdata-sections)\n"
+                 "target_link_options(novaplay-connect PRIVATE -Wl,--gc-sections)")
+
+    build_script = hotaru / "build.sh"
+    replace_many(build_script, {
+        'cmake --build "$BUILD" --target hotaru -j': 'cmake --build "$BUILD" --target novaplay-connect -j',
+        'cmake --build "$BUILD" --target hotaru-package': 'cmake --build "$BUILD" --target novaplay-connect-package',
+        '-DCMAKE_BUILD_TYPE=Release': '-DCMAKE_BUILD_TYPE=MinSizeRel',
+    })
+    replace_once(build_script, 'cmake --build "$BUILD" --target novaplay-connect -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n',
+                 'cmake --build "$BUILD" --target novaplay-connect -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n'
+                 '"$TOOLCHAIN_DIR/bin/arm-webos-linux-gnueabi-strip" --strip-unneeded "$BUILD/novaplay-connect"\n')
+
+    # The app's startup, diagnostics and persistent data belong to NovaPlay Connect.
+    main_source = hotaru / "src/main.c"
+    replace_many(main_source, {
+        '"HOTARU_PROBE"': '"NOVAPLAY_CONNECT_PROBE"',
+        '"/tmp/hotaru-probe"': '"/tmp/novaplay-connect-probe"',
+        '"Hotaru %s starting': '"NovaPlay Connect %s starting',
+    })
+    replace_once(hotaru / "src/log.h", '#define LOG_PATH "/tmp/hotaru.log"',
+                 '#define LOG_PATH "/tmp/novaplay-connect.log"')
+    art_source = hotaru / "src/ui/art.c"
+    replace_many(art_source, {
+        '"HOTARU_ASSETS_DIR"': '"NOVAPLAY_CONNECT_ASSETS_DIR"',
+    })
+
+    # Fail early if CMake or the launcher would still ship/launch the old binary.
+    cmake_text = cmake.read_text(encoding="utf-8")
+    if "add_executable(novaplay-connect " not in cmake_text or "install(TARGETS novaplay-connect " not in cmake_text:
+        raise SystemExit("PATCH FAILED: NovaPlay Connect native target was not installed")
+    if "add_executable(hotaru " in cmake_text or "install(TARGETS hotaru " in cmake_text:
+        raise SystemExit("PATCH FAILED: Hotaru executable target remains")
+    if appinfo.get("main") != "novaplay-connect":
+        raise SystemExit("PATCH FAILED: webOS appinfo does not launch novaplay-connect")
+
     # Port the Android APK's PS4 primary-console PSN fallback into the native C backend.
     # The PS4 list endpoint may be empty even when the signed-in account has a primary PS4.
     session = hotaru / "src/chiaki/session_real.c"
@@ -324,8 +379,8 @@ void home_open_settings_panel(int panel) {
 
     # Basic identity artwork is original NovaPlay artwork, not a renamed Hotaru logo.
     # Keep upstream LICENSE and source attribution files intact (AGPL-3.0).
-    print("NovaPlay Connect patch applied: native dashboard, Portuguese labels, independent app ID.")
-    print("PSN-only registration and console discovery are exposed; PIN pairing and Chiaki JSON import are not exposed.")
+    print("NovaPlay Connect: native executable, own launcher, own dashboard and PSN-only flow.")
+    print("Only novaplay-connect is installed; the Hotaru launcher is not included in the IPK.")
 
 
 if __name__ == "__main__":
