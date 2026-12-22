@@ -56,12 +56,12 @@ def make_icon(path: Path, side: int) -> None:
                       "/Library/Fonts/Arial Bold.ttf",
                       "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
         try:
-            font = ImageFont.truetype(candidate, int(side*.40))
+            font = ImageFont.truetype(candidate, int(side*.30))
             break
         except OSError:
             pass
     if font:
-        bbox = draw.textbbox((0, 0), "NC", font=font, stroke_width=0)
+        bbox = draw.textbbox((0, 0), "PS4", font=font, stroke_width=0)
         x = (side - (bbox[2]-bbox[0])) // 2 - bbox[0]
         y = (side - (bbox[3]-bbox[1])) // 2 - bbox[1] - int(side*.02)
         draw.text((x, y), "NC", font=font, fill=(255, 255, 255, 255))
@@ -89,11 +89,11 @@ def main() -> None:
     appinfo_path = hotaru / "appinfo.json"
     appinfo = json.loads(appinfo_path.read_text(encoding="utf-8"))
     appinfo.update({
-        "id": "com.novaplay.connect",
+        "id": "com.novaplay.ps4",
         "main": "novaplay-connect",
-        "title": "NovaPlay Connect",
-        "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
-        "version": "1.0.5",
+        "title": "PS4",
+        "appDescription": "PS4 - Remote Play pela conta PlayStation Network",
+        "version": "1.0.6",
         "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
