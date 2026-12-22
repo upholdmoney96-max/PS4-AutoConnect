@@ -84,6 +84,183 @@ def main() -> None:
     shutil.copy2(patch_ui / "novaplay_home.c", hotaru / "src/ui/novaplay_home.c")
     shutil.copy2(patch_ui / "novaplay_home.h", hotaru / "src/ui/novaplay_home.h")
 
+    shutil.copy2(repo / "hotaru-patches/src/net/novaplay_import_server.c",
+                 hotaru / "src/net/novaplay_import_server.c")
+    shutil.copy2(repo / "hotaru-patches/src/net/novaplay_import_server.h",
+                 hotaru / "src/net/novaplay_import_server.h")
+
+    # Add the phone-to-TV Chiaki JSON import to Hotaru's native config model.
+    app_header = hotaru / "src/app.h"
+    replace_once(app_header, "#include <stdbool.h>\n",
+                 "#include <stdbool.h>\n#include <stddef.h>\n")
+    replace_once(app_header, "bool app_local_ip(char *ifname, size_t ifname_len, char *ip, size_t ip_len);\n",
+                 "bool app_local_ip(char *ifname, size_t ifname_len, char *ip, size_t ip_len);\n"
+                 "int app_import_chiaki_settings(const char *path, char *message, size_t message_size);\n")
+
+    app_source = hotaru / "src/app.c"
+    replace_once(app_source, '#include "net/update.h"\n',
+                 '#include "net/update.h"\n#include "net/novaplay_import_server.h"\n'
+                 '#ifdef HOTARU_HAVE_LIBCHIAKI\n#include <json-c/json.h>\n#endif\n')
+    replace_once(app_source, "    update_start();\n",
+                 "    update_start();\n"
+                 "    if (novaplay_import_server_start()) log_event(LOG_OK, \"IMPORT\", \"Local Chiaki import server ready\");\n"
+                 "    else log_event(LOG_WARN, \"IMPORT\", \"Could not start local import server on port 8765\");\n")
+    replace_once(app_source, "    save_pending();\n    disc_set(false);\n",
+                 "    save_pending();\n    novaplay_import_server_stop();\n    disc_set(false);\n")
+    replace_once(app_source, "void app_tick(void) {\n    log_pump();",
+                 "void app_tick(void) {\n"
+                 "    char import_path[256];\n"
+                 "    if (novaplay_import_server_take(import_path, sizeof(import_path))) {\n"
+                 "        char import_message[192];\n"
+                 "        int imported = app_import_chiaki_settings(import_path, import_message, sizeof(import_message));\n"
+                 "        remove(import_path);\n"
+                 "        if (imported > 0) log_event(LOG_OK, \"IMPORT\", \"%s\", import_message);\n"
+                 "        else log_event(LOG_ERR, \"IMPORT\", \"%s\", import_message[0] ? import_message : \"Import failed\");\n"
+                 "    }\n"
+                 "    log_pump();")
+
+    import_impl = r'''
+/* Import the host keys exported by Chiaki Android. PSN tokens are deliberately not inferred:
+ * this file only carries local Remote Play registration keys, so signing into PSN remains explicit. */
+static int import_base64_16(const char *src, uint8_t out[16]) {
+    static const signed char map[256] = {
+        ['A']=0,['B']=1,['C']=2,['D']=3,['E']=4,['F']=5,['G']=6,['H']=7,['I']=8,['J']=9,
+        ['K']=10,['L']=11,['M']=12,['N']=13,['O']=14,['P']=15,['Q']=16,['R']=17,['S']=18,
+        ['T']=19,['U']=20,['V']=21,['W']=22,['X']=23,['Y']=24,['Z']=25,
+        ['a']=26,['b']=27,['c']=28,['d']=29,['e']=30,['f']=31,['g']=32,['h']=33,['i']=34,
+        ['j']=35,['k']=36,['l']=37,['m']=38,['n']=39,['o']=40,['p']=41,['q']=42,['r']=43,
+        ['s']=44,['t']=45,['u']=46,['v']=47,['w']=48,['x']=49,['y']=50,['z']=51,
+        ['0']=52,['1']=53,['2']=54,['3']=55,['4']=56,['5']=57,['6']=58,['7']=59,
+        ['8']=60,['9']=61,['+']=62,['/']=63
+    };
+    uint32_t acc = 0;
+    int bits = 0, n = 0;
+    if (!src || !src[0]) return 0;
+    for (const unsigned char *p = (const unsigned char *)src; *p; p++) {
+        if (*p == '=') break;
+        signed char v = map[*p];
+        if (v < 0) {
+            if (*p == '\r' || *p == '\n' || *p == ' ' || *p == '\t') continue;
+            return 0;
+        }
+        acc = (acc << 6) | (uint32_t)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            if (n >= 16) return 0;
+            out[n++] = (uint8_t)(acc >> bits);
+        }
+    }
+    return n;
+}
+
+static bool import_json_string(struct json_object *obj, const char *key, char *out, size_t cap) {
+    struct json_object *v = NULL;
+    if (!json_object_object_get_ex(obj, key, &v) || !v || json_object_get_type(v) != json_type_string) return false;
+    const char *s = json_object_get_string(v);
+    if (!s || !s[0]) return false;
+    snprintf(out, cap, "%s", s);
+    return true;
+}
+
+static bool import_mac(const char *s, uint8_t mac[6]) {
+    unsigned int b[6];
+    if (!s || sscanf(s, "%2x:%2x:%2x:%2x:%2x:%2x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6)
+        return false;
+    for (int i = 0; i < 6; i++) {
+        if (b[i] > 255) return false;
+        mac[i] = (uint8_t)b[i];
+    }
+    return true;
+}
+
+int app_import_chiaki_settings(const char *path, char *message, size_t message_size) {
+    if (message && message_size) message[0] = '\0';
+#ifndef HOTARU_HAVE_LIBCHIAKI
+    (void)path;
+    if (message && message_size) snprintf(message, message_size, "This build has no native Chiaki backend");
+    return 0;
+#else
+    if (!path || !path[0]) {
+        if (message && message_size) snprintf(message, message_size, "No import file was supplied");
+        return 0;
+    }
+    struct json_object *root = json_object_from_file(path);
+    struct json_object *settings = NULL, *hosts = NULL;
+    if (!root || !json_object_object_get_ex(root, "settings", &settings) ||
+        !json_object_object_get_ex(settings, "registered_hosts", &hosts) ||
+        json_object_get_type(hosts) != json_type_array) {
+        if (root) json_object_put(root);
+        if (message && message_size) snprintf(message, message_size, "Invalid Chiaki Settings JSON");
+        return 0;
+    }
+
+    int imported = 0, updated = 0, last_entry = -1;
+    size_t total = json_object_array_length(hosts);
+    for (size_t i = 0; i < total; i++) {
+        struct json_object *entry = json_object_array_get_idx(hosts, i);
+        char target[32] = "", name[64] = "", mac_text[32] = "", reg64[128] = "", key64[128] = "";
+        uint8_t reg_key[16], rp_key[16];
+        if (!entry || json_object_get_type(entry) != json_type_object ||
+            !import_json_string(entry, "target", target, sizeof(target)) ||
+            !import_json_string(entry, "server_nickname", name, sizeof(name)) ||
+            !import_json_string(entry, "server_mac", mac_text, sizeof(mac_text)) ||
+            !import_json_string(entry, "rp_regist_key", reg64, sizeof(reg64)) ||
+            !import_json_string(entry, "rp_key", key64, sizeof(key64)))
+            continue;
+        if (!import_mac(mac_text, (uint8_t[6]){0})) continue;
+        config_host_t host;
+        memset(&host, 0, sizeof(host));
+        snprintf(host.nickname, sizeof(host.nickname), "%s", name);
+        host.is_ps5 = strstr(target, "PS5") != NULL;
+        if (!import_mac(mac_text, host.server_mac) ||
+            import_base64_16(reg64, reg_key) != 16 || import_base64_16(key64, rp_key) != 16)
+            continue;
+        memcpy(host.rp_regist_key, reg_key, sizeof(reg_key));
+        memcpy(host.rp_key, rp_key, sizeof(rp_key));
+
+        int existing = config_host_find(&host);
+        bool ok = false;
+        if (existing >= 0) {
+            config_host_t merged = *config_host(existing);
+            snprintf(merged.nickname, sizeof(merged.nickname), "%s", host.nickname);
+            merged.is_ps5 = host.is_ps5;
+            memcpy(merged.server_mac, host.server_mac, sizeof(host.server_mac));
+            memcpy(merged.rp_regist_key, host.rp_regist_key, sizeof(host.rp_regist_key));
+            memcpy(merged.rp_key, host.rp_key, sizeof(host.rp_key));
+            ok = config_host_update(existing, &merged);
+            if (ok) { last_entry = existing; updated++; }
+        } else {
+            ok = config_host_add(&host);
+            if (ok) { last_entry = config_host_count() - 1; imported++; }
+        }
+    }
+    json_object_put(root);
+    if (imported + updated == 0) {
+        if (message && message_size)
+            snprintf(message, message_size, "No valid registered consoles were found in the JSON file");
+        return 0;
+    }
+
+    config_save();
+    hosts_sync();
+    if (last_entry >= 0) {
+        int selected = host_of_entry(last_entry);
+        if (selected >= 0) g_selected = selected;
+    }
+    notify(APP_CHANGED_HOSTS);
+    notify(APP_CHANGED_HOST);
+    if (message && message_size)
+        snprintf(message, message_size, "Imported %d console(s), updated %d existing console(s)",
+                 imported, updated);
+    return imported + updated;
+#endif
+}
+
+'''
+    replace_once(app_source, "/* first non-loopback IPv4 interface (the TV: wlan0) */",
+                 import_impl + "/* first non-loopback IPv4 interface (the TV: wlan0) */")
+
     # Distinct application identity: never overwrite the earlier PulsePlay/NovaPlay app.
     appinfo_path = hotaru / "appinfo.json"
     appinfo = json.loads(appinfo_path.read_text(encoding="utf-8"))
