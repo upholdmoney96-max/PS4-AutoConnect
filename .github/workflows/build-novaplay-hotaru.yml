@@ -2,7 +2,7 @@ name: Build PS4 native webOS app
 
 on:
   push:
-    branches: [novaplay-ps4-native]
+    branches: [novaplay-connect-native]
     paths:
       - ".github/workflows/build-novaplay-hotaru.yml"
       - ".github/scripts/**"
@@ -111,7 +111,7 @@ jobs:
       - name: Upload PS4 native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPlay-Connect-native-webOS-1.0.6
+          name: PS4-native-webOS-1.0.6
           path: |
             hotaru/${{ env.IPK }}
             hotaru/${{ env.IPK }}.sha256
