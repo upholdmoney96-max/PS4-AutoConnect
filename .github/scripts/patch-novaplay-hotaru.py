@@ -122,23 +122,22 @@ def main() -> None:
     import_impl = r'''
 /* Import the host keys exported by Chiaki Android. PSN tokens are deliberately not inferred:
  * this file only carries local Remote Play registration keys, so signing into PSN remains explicit. */
+static int import_base64_value(unsigned char c) {
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
 static int import_base64_16(const char *src, uint8_t out[16]) {
-    static const signed char map[256] = {
-        ['A']=0,['B']=1,['C']=2,['D']=3,['E']=4,['F']=5,['G']=6,['H']=7,['I']=8,['J']=9,
-        ['K']=10,['L']=11,['M']=12,['N']=13,['O']=14,['P']=15,['Q']=16,['R']=17,['S']=18,
-        ['T']=19,['U']=20,['V']=21,['W']=22,['X']=23,['Y']=24,['Z']=25,
-        ['a']=26,['b']=27,['c']=28,['d']=29,['e']=30,['f']=31,['g']=32,['h']=33,['i']=34,
-        ['j']=35,['k']=36,['l']=37,['m']=38,['n']=39,['o']=40,['p']=41,['q']=42,['r']=43,
-        ['s']=44,['t']=45,['u']=46,['v']=47,['w']=48,['x']=49,['y']=50,['z']=51,
-        ['0']=52,['1']=53,['2']=54,['3']=55,['4']=56,['5']=57,['6']=58,['7']=59,
-        ['8']=60,['9']=61,['+']=62,['/']=63
-    };
     uint32_t acc = 0;
     int bits = 0, n = 0;
     if (!src || !src[0]) return 0;
     for (const unsigned char *p = (const unsigned char *)src; *p; p++) {
         if (*p == '=') break;
-        signed char v = map[*p];
+        int v = import_base64_value(*p);
         if (v < 0) {
             if (*p == '\r' || *p == '\n' || *p == ' ' || *p == '\t') continue;
             return 0;
@@ -187,8 +186,9 @@ int app_import_chiaki_settings(const char *path, char *message, size_t message_s
     }
     struct json_object *root = json_object_from_file(path);
     struct json_object *settings = NULL, *hosts = NULL;
-    if (!root || !json_object_object_get_ex(root, "settings", &settings) ||
-        !json_object_object_get_ex(settings, "registered_hosts", &hosts) ||
+    if (!root || !json_object_object_get_ex(root, "settings", &settings) || !settings ||
+        json_object_get_type(settings) != json_type_object ||
+        !json_object_object_get_ex(settings, "registered_hosts", &hosts) || !hosts ||
         json_object_get_type(hosts) != json_type_array) {
         if (root) json_object_put(root);
         if (message && message_size) snprintf(message, message_size, "Invalid Chiaki Settings JSON");
@@ -208,7 +208,6 @@ int app_import_chiaki_settings(const char *path, char *message, size_t message_s
             !import_json_string(entry, "rp_regist_key", reg64, sizeof(reg64)) ||
             !import_json_string(entry, "rp_key", key64, sizeof(key64)))
             continue;
-        if (!import_mac(mac_text, (uint8_t[6]){0})) continue;
         config_host_t host;
         memset(&host, 0, sizeof(host));
         snprintf(host.nickname, sizeof(host.nickname), "%s", name);
