@@ -329,8 +329,8 @@ void home_open_settings_panel(int panel) {
         'cmake --build "$BUILD" --target hotaru-package': 'cmake --build "$BUILD" --target novaplay-ps4-package',
         '-DCMAKE_BUILD_TYPE=Release': '-DCMAKE_BUILD_TYPE=MinSizeRel',
     })
-    replace_once(build_script, 'cmake --build "$BUILD" --target novaplay-connect -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n',
-                 'cmake --build "$BUILD" --target novaplay-connect -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n'
+    replace_once(build_script, 'cmake --build "$BUILD" --target novaplay-ps4 -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n',
+                 'cmake --build "$BUILD" --target novaplay-ps4 -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n'
                  '"$TOOLCHAIN_DIR/bin/arm-webos-linux-gnueabi-strip" --strip-unneeded "$BUILD/novaplay-ps4"\n')
 
     # The app's startup, diagnostics and persistent data belong to NovaPlay Connect.
