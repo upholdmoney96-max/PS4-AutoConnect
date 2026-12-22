@@ -438,6 +438,43 @@ void home_open_settings_panel(int panel) {
 
     # Basic identity artwork is original NovaPlay artwork, not a renamed Hotaru logo.
     # Keep upstream LICENSE and source attribution files intact (AGPL-3.0).
+
+    # NovaPlay gameplay profile: request Full HD at 60 fps and avoid artificial
+    # playout buffering. The TV's NDL pipeline still performs hardware decoding.
+    session = hotaru / "src/chiaki/session_real.c"
+    replace_once(session,
+        "    ChiakiVideoResolutionPreset res =\\n        stream->width <= 1280 ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;\\n    chiaki_connect_video_profile_preset(&info->video_profile, res,\\n                                        stream->fps >= 60 ? CHIAKI_VIDEO_FPS_PRESET_60 : CHIAKI_VIDEO_FPS_PRESET_30);\\n    info->video_profile.bitrate = (unsigned int)stream->bitrate_kbps;",
+        "    /* Fixed gameplay target: PS4/PS5 Remote Play Full HD at 60 fps. */\\n    chiaki_connect_video_profile_preset(&info->video_profile, CHIAKI_VIDEO_RESOLUTION_PRESET_1080p,\\n                                        CHIAKI_VIDEO_FPS_PRESET_60);\\n    info->video_profile.bitrate = 15000;")
+    replace_once(session,
+        "    g_frame_ms = 1000.0 / (stream->fps > 0 ? stream->fps : 60);",
+        "    g_frame_ms = 1000.0 / 60.0;")
+    replace_once(session,
+        "    int smooth = config_get()->stream.smooth_ms;",
+        "    int smooth = 0; /* no extra playout delay: prioritize game response */")
+    config = hotaru / "src/config/config.c"
+    replace_once(config,
+        "    if (s->fps != 30 && s->fps != 60) s->fps = g_defaults.stream.fps;",
+        "    s->width = 1920;\\n    s->height = 1080;\\n    s->fps = 60;\\n    s->smooth_ms = 0;")
+    settings = hotaru / "src/ui/home_settings.c"
+    replace_once(settings,
+        "static const stream_preset_t g_presets[] = {\\n    { \\"Data saver\\", 1280, 720, 60, 8000 },\\n    { \\"Balanced\\", 1920, 1080, 60, 15000 },\\n    { \\"High quality\\", 1920, 1080, 60, 30000 },\\n};",
+        "static const stream_preset_t g_presets[] = {\\n    { \\"Data saver\\", 1920, 1080, 60, 8000 },\\n    { \\"Balanced\\", 1920, 1080, 60, 15000 },\\n    { \\"High quality\\", 1920, 1080, 60, 20000 },\\n};")
+    replace_once(settings,
+        "static const char *const g_quality_opts[] = { \\"720p30\\", \\"720p60\\", \\"1080p30\\", \\"1080p60\\" };",
+        "static const char *const g_quality_opts[] = { \\"1080p60\\", };")
+    replace_once(settings,
+        "static int quality_index(const stream_settings_t *s) { return (s->height >= 1080) * 2 + (s->fps >= 60); }",
+        "static int quality_index(const stream_settings_t *s) { (void)s; return 0; }")
+    replace_once(settings,
+        "    *w = i >= 2 ? 1920 : 1280;\\n    *h = i >= 2 ? 1080 : 720;\\n    *fps = i % 2 ? 60 : 30;",
+        "    (void)i;\\n    *w = 1920;\\n    *h = 1080;\\n    *fps = 60;")
+    replace_once(settings,
+        "static const int g_smooth_ms[] = { 0, 100, 150, 200 };",
+        "static const int g_smooth_ms[] = { 0, 0, 0, 0 };")
+    replace_once(settings,
+        "static const char *const g_smooth_opts[] = { \\"Off\\", \\"100 ms\\", \\"150 ms\\", \\"200 ms\\" };",
+        "static const char *const g_smooth_opts[] = { \\"Off\\", \\"Off\\", \\"Off\\", \\"Off\\" };")
+
     print("NovaPlay Connect: native executable, own launcher, own dashboard and PSN-only flow.")
     print("Only novaplay-connect is installed; the Hotaru launcher is not included in the IPK.")
 
