@@ -158,7 +158,7 @@ def main() -> None:
         '#include "../log.h"\n',
         '#include "../log.h"\n#include "../media/ndl.h"\n')
     replace_once(root, "src/ui/home_settings.c",
-        'static const char *const g_names[SET__N] = { "Stream", "Controller", "PSN account", "Log", "About" };\n'
+        'static const char *const g_names[SET__N] = { "Transmissão", "Controle", "Minha Conta PSN", "Registros", "Sobre o app" };\n'
         'static const uint32_t g_tints[SET__N] = { 0x1d4f9c, 0x58308f, 0x0e6b78, 0x334055, 0x27406a };\n',
         'static const char *const g_names[SET__N] = { "Stream", "Controller", "PSN account", "Log", "About", "Audio" };\n'
         'static const uint32_t g_tints[SET__N] = { 0x1d4f9c, 0x58308f, 0x0e6b78, 0x334055, 0x27406a, 0x245b91 };\n')
@@ -171,7 +171,7 @@ def main() -> None:
         '    lv_obj_t *about_ver, *about_net;                                   /* About */\n'
         '    lv_obj_t *audio_big, *audio_note;                                 /* Audio summary */\n')
     replace_once(root, "src/ui/home_settings.c",
-        '    { "Balanced", 1920, 1080, 60, 15000 },',
+        '    { "Equilibrado", 1920, 1080, 60, 15000 },',
         '    { "Balanced", 1920, 1080, 60, 20000 },')
     anchor = 'static void build_pad(void) {\n'
     audio_code = r'''
@@ -276,7 +276,7 @@ static void audio_apply(int row, int value) {
         '    home_values_changed();\n'
         '}\n\nbool home_settings_key')
     replace_once(root, "src/ui/home_settings.c",
-        '        case SET_ABOUT: return "Versions, network, diagnostics";\n',
+        '        case SET_ABOUT: return "Versão, rede e diagnósticos";\n',
         '        case SET_ABOUT: return "Versions, network, diagnostics";\n'
         '        case SET_AUDIO:\n'
         '            snprintf(buf, sizeof(buf), "%s" BULLET "%+d/%+d dB", audio_profile_name(audio_profile_index(&config_get()->audio)),\n'
