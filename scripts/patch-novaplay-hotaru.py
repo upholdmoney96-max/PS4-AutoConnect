@@ -613,7 +613,7 @@ static bool psn_discovery_merge(void) {
 
     # Verify both launcher assets that appinfo.json points to, not just the source artwork.
     for asset_key in ("icon", "largeIcon"):
-        asset = root / info[asset_key]
+        asset = root / "assets" / info[asset_key]
         if not asset.is_file():
             raise RuntimeError(f"Missing launcher asset: {asset}")
         with Image.open(asset) as im:
