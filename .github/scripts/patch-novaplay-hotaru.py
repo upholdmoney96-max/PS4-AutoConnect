@@ -93,7 +93,7 @@ def main() -> None:
         "main": "novaplay-connect",
         "title": "NovaPlay Connect",
         "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
