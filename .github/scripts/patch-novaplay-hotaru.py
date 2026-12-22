@@ -90,7 +90,7 @@ def main() -> None:
     appinfo = json.loads(appinfo_path.read_text(encoding="utf-8"))
     appinfo.update({
         "id": "com.novaplay.ps4",
-        "main": "novaplay-connect",
+        "main": "novaplay-ps4",
         "title": "PS4",
         "appDescription": "PS4 - Remote Play pela conta PlayStation Network",
         "version": "1.0.6",
@@ -306,32 +306,32 @@ void home_open_settings_panel(int panel) {
 
     cmake = hotaru / "CMakeLists.txt"
     replace_many(cmake, {
-        "project(hotaru VERSION": "project(novaplay-connect VERSION",
-        "add_executable(hotaru ${HOTARU_SOURCES})": "add_executable(novaplay-connect ${HOTARU_SOURCES})",
-        "target_compile_options(hotaru PRIVATE": "target_compile_options(novaplay-connect PRIVATE",
-        "target_compile_definitions(hotaru PRIVATE": "target_compile_definitions(novaplay-connect PRIVATE",
-        "target_include_directories(hotaru SYSTEM PRIVATE": "target_include_directories(novaplay-connect SYSTEM PRIVATE",
-        "target_link_libraries(hotaru PRIVATE": "target_link_libraries(novaplay-connect PRIVATE",
-        "install(TARGETS hotaru RUNTIME": "install(TARGETS novaplay-connect RUNTIME",
-        "add_custom_target(hotaru-package": "add_custom_target(novaplay-connect-package",
+        "project(hotaru VERSION": "project(novaplay-ps4 VERSION",
+        "add_executable(hotaru ${HOTARU_SOURCES})": "add_executable(novaplay-ps4 ${HOTARU_SOURCES})",
+        "target_compile_options(hotaru PRIVATE": "target_compile_options(novaplay-ps4 PRIVATE",
+        "target_compile_definitions(hotaru PRIVATE": "target_compile_definitions(novaplay-ps4 PRIVATE",
+        "target_include_directories(hotaru SYSTEM PRIVATE": "target_include_directories(novaplay-ps4 SYSTEM PRIVATE",
+        "target_link_libraries(hotaru PRIVATE": "target_link_libraries(novaplay-ps4 PRIVATE",
+        "install(TARGETS hotaru RUNTIME": "install(TARGETS novaplay-ps4 RUNTIME",
+        "add_custom_target(hotaru-package": "add_custom_target(novaplay-ps4-package",
         "install(DIRECTORY assets/devices DESTINATION assets)": (
             "install(FILES assets/devices/ps5.png assets/devices/ps4.png "
             "assets/devices/ds4.png assets/devices/unknown.png DESTINATION assets/devices)"
         ),
     })
-    replace_once(cmake, "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra)",
-                 "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra -O2 -ffunction-sections -fdata-sections)\n"
-                 "target_link_options(novaplay-connect PRIVATE -Wl,--gc-sections)")
+    replace_once(cmake, "target_compile_options(novaplay-ps4 PRIVATE -Wall -Wextra)",
+                 "target_compile_options(novaplay-ps4 PRIVATE -Wall -Wextra -O2 -ffunction-sections -fdata-sections)\n"
+                 "target_link_options(novaplay-ps4 PRIVATE -Wl,--gc-sections)")
 
     build_script = hotaru / "build.sh"
     replace_many(build_script, {
-        'cmake --build "$BUILD" --target hotaru -j': 'cmake --build "$BUILD" --target novaplay-connect -j',
-        'cmake --build "$BUILD" --target hotaru-package': 'cmake --build "$BUILD" --target novaplay-connect-package',
+        'cmake --build "$BUILD" --target hotaru -j': 'cmake --build "$BUILD" --target novaplay-ps4 -j',
+        'cmake --build "$BUILD" --target hotaru-package': 'cmake --build "$BUILD" --target novaplay-ps4-package',
         '-DCMAKE_BUILD_TYPE=Release': '-DCMAKE_BUILD_TYPE=MinSizeRel',
     })
     replace_once(build_script, 'cmake --build "$BUILD" --target novaplay-connect -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n',
                  'cmake --build "$BUILD" --target novaplay-connect -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"\n'
-                 '"$TOOLCHAIN_DIR/bin/arm-webos-linux-gnueabi-strip" --strip-unneeded "$BUILD/novaplay-connect"\n')
+                 '"$TOOLCHAIN_DIR/bin/arm-webos-linux-gnueabi-strip" --strip-unneeded "$BUILD/novaplay-ps4"\n')
 
     # The app's startup, diagnostics and persistent data belong to NovaPlay Connect.
     main_source = hotaru / "src/main.c"
@@ -349,12 +349,12 @@ void home_open_settings_panel(int panel) {
 
     # Fail early if CMake or the launcher would still ship/launch the old binary.
     cmake_text = cmake.read_text(encoding="utf-8")
-    if "add_executable(novaplay-connect " not in cmake_text or "install(TARGETS novaplay-connect " not in cmake_text:
+    if "add_executable(novaplay-ps4 " not in cmake_text or "install(TARGETS novaplay-ps4 " not in cmake_text:
         raise SystemExit("PATCH FAILED: NovaPlay Connect native target was not installed")
     if "add_executable(hotaru " in cmake_text or "install(TARGETS hotaru " in cmake_text:
         raise SystemExit("PATCH FAILED: Hotaru executable target remains")
-    if appinfo.get("main") != "novaplay-connect":
-        raise SystemExit("PATCH FAILED: webOS appinfo does not launch novaplay-connect")
+    if appinfo.get("main") != "novaplay-ps4":
+        raise SystemExit("PATCH FAILED: webOS appinfo does not launch novaplay-ps4")
 
     # Port the Android APK's PS4 primary-console PSN fallback into the native C backend.
     # The PS4 list endpoint may be empty even when the signed-in account has a primary PS4.
@@ -505,7 +505,7 @@ void home_open_settings_panel(int panel) {
         """static const char *const g_smooth_opts[] = { "Off", "Off", "Off", "Off" };""")
 
     print("NovaPlay Connect: native executable, own launcher, PSN-only flow and optimized 1080p60 target.")
-    print("Only novaplay-connect is installed; the Hotaru launcher is not included in the IPK.")
+    print("Only novaplay-ps4 is installed; the Hotaru launcher is not included in the IPK.")
 
 
 if __name__ == "__main__":
