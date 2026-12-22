@@ -5,9 +5,9 @@ s = p.read_text(encoding="utf-8")
 
 replacements = [
     ('#define APP_DIR     "/media/developer/apps/usr/palm/applications/org.homebrew.chiaki"',
-     '#define APP_DIR     "/media/developer/apps/usr/palm/applications/com.pulseplay.remote"'),
+     '#define APP_DIR     "/media/developer/apps/usr/palm/applications/com.novaplay.remote"'),
     ('"/media/developer/apps/usr/palm/applications/org.homebrew.chiaki/cacert.pem"',
-     '"/media/developer/apps/usr/palm/applications/com.pulseplay.remote/cacert.pem"'),
+     '"/media/developer/apps/usr/palm/applications/com.novaplay.remote/cacert.pem"'),
     ('    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);\n    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);',
      '    /* Never disable certificate validation for PSN credentials or API traffic. */\n    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);\n    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);'),
     ('        app_log("[APP] PIN requested — register first using chiaki-ng on PC\\n");\n        chiaki_session_set_login_pin(&g_session,\n            (const uint8_t *)"0000", 4);',
