@@ -82,9 +82,12 @@ def main() -> None:
         "void ndl_set_audio_settings(const audio_settings_t *s) {\n"
         "    if (!s) return;\n"
         "    int bass = s->bass_db, treble = s->treble_db, volume = s->volume_pct;\n"
-        "    if (bass < -6) bass = -6; if (bass > 6) bass = 6;\n"
-        "    if (treble < -6) treble = -6; if (treble > 6) treble = 6;\n"
-        "    if (volume < 50) volume = 50; if (volume > 100) volume = 100;\n"
+        "    if (bass < -6) bass = -6;\n"
+        "    if (bass > 6) bass = 6;\n"
+        "    if (treble < -6) treble = -6;\n"
+        "    if (treble > 6) treble = 6;\n"
+        "    if (volume < 50) volume = 50;\n"
+        "    if (volume > 100) volume = 100;\n"
         "    SDL_AtomicSet(&g_audio_bass_db, bass);\n"
         "    SDL_AtomicSet(&g_audio_treble_db, treble);\n"
         "    SDL_AtomicSet(&g_audio_volume_pct, volume);\n"
@@ -136,7 +139,7 @@ def main() -> None:
         "void ndl_set_audio_settings(const audio_settings_t *settings) { (void)settings; }\n")
     replace_once(root, "src/media/ndl.c",
         "bool ndl_push_audio(const uint8_t *pcm, size_t len, int64_t pts_us) {\n"
-        "    (void)pcm;\n        (void)len;\n        (void)pts_us;\n",
+        "    (void)pcm;\n    (void)len;\n    (void)pts_us;\n",
         "bool ndl_push_audio(int16_t *pcm, size_t len, int64_t pts_us) {\n"
         "    (void)pcm;\n        (void)len;\n        (void)pts_us;\n")
 
