@@ -442,8 +442,18 @@ void home_open_settings_panel(int panel) {
     replace_once(app_source,
                  "static bool has_lan(const config_host_t *c) { return c->addr[0] != '\\0'; }\n"
                  "static bool has_psn(const config_host_t *c) { return c->via_psn && (uid_set(c->psn_uid) || !c->addr[0]); }\n",
-                 "static bool has_lan(const config_host_t *c) { return c->addr[0] != '\\0' && strcmp(c->addr, \"psn:primary-ps4\") != 0; }\n"
+                 "static bool host_mac_set(const uint8_t mac[6]) { return mac[0] || mac[1] || mac[2] || mac[3] || mac[4] || mac[5]; }\n"
+                 "static bool has_lan(const config_host_t *c) { return strcmp(c->addr, \"psn:primary-ps4\") != 0 && (c->addr[0] != '\\0' || host_mac_set(c->server_mac)); }\n"
                  "static bool has_psn(const config_host_t *c) { return c->via_psn && (uid_set(c->psn_uid) || !has_lan(c)); }\n")
+    # Imported Chiaki hosts are identified by MAC before they have a cached IP.
+    # Let LAN discovery match that MAC and persist the currently assigned address.
+    replace_once(app_source,
+                 "        int m = c->addr[0] ? found_index(c, &by_mac) : -1;",
+                 "        int m = found_index(c, &by_mac);")
+    replace_once(app_source,
+                 "        if (m < 0 || !by_mac || !strcmp(c->addr, g_disc.list[m].addr)) continue;",
+                 "        if (m < 0 || !by_mac || !strcmp(c->addr, g_disc.list[m].addr)) continue;")
+
     replace_once(app_source,
                  "        const session_psn_device_t *d = &ev->devices[i];\n        config_host_t h;",
                  "        const session_psn_device_t *d = &ev->devices[i];\n"
