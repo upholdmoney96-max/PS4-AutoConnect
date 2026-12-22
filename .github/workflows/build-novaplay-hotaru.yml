@@ -60,7 +60,7 @@ jobs:
           test -s hotaru/src/net/novaplay_import_server.c
 
       - name: Install the webOS Linux ARM64 SDK
-        run: .github/scripts/install-webos-sdk-linux-arm64.sh
+        run: bash .github/scripts/install-webos-sdk-linux-arm64.sh
 
       - name: Cache native libchiaki and dependencies
         id: chiaki
