@@ -36,62 +36,59 @@ def replace_many(path: Path, mapping: dict[str, str]) -> None:
 
 
 def make_icon(path: Path, side: int) -> None:
-    im = Image.new("RGBA", (side, side), (2, 8, 22, 255))
-    draw = ImageDraw.Draw(im)
-    pad = int(side * 0.06)
-    draw.rounded_rectangle((pad, pad, side-pad, side-pad), radius=int(side*.2),
-                           fill=(5, 37, 105, 255), outline=(0, 143, 255, 255),
-                           width=max(2, int(side*.018)))
-    glow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    # Render at 3x for smooth edges, then downsample to the webOS icon size.
+    scale = 3
+    S = side * scale
+    im = Image.new("RGBA", (S, S), (2, 8, 22, 255))
+    d = ImageDraw.Draw(im)
+    pad = int(S * .06)
+    d.rounded_rectangle((pad, pad, S-pad, S-pad), radius=int(S*.2),
+                        fill=(5, 37, 105, 255), outline=(0, 143, 255, 255),
+                        width=max(3, int(S*.018)))
+    glow = Image.new("RGBA", im.size, (0,0,0,0))
     gd = ImageDraw.Draw(glow)
-    gd.rounded_rectangle((pad, pad, side-pad, side-pad), radius=int(side*.2),
-                         outline=(0, 140, 255, 170), width=max(5, int(side*.04)))
-    glow = glow.filter(ImageFilter.GaussianBlur(max(2, int(side*.025))))
+    gd.rounded_rectangle((pad, pad, S-pad, S-pad), radius=int(S*.2),
+                         outline=(0,140,255,170), width=max(8,int(S*.04)))
+    glow = glow.filter(ImageFilter.GaussianBlur(max(3,int(S*.025))))
     im = Image.alpha_composite(im, glow)
-
-    # Clean PlayStation-style PS monogram, drawn as filled vector silhouettes.
-    import aggdraw
-    scale = side / 512.0
-    layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    ctx = aggdraw.Draw(layer)
-    def path_from(commands):
-        p = aggdraw.Path()
-        for op, vals in commands:
-            vals = [v * scale for v in vals]
-            getattr(p, op)(*vals)
-        return p
-    white = (255, 255, 255, 255)
-    # Upright P: solid stem and rounded upper bowl with a blue counter.
-    p_outer = path_from([
-        ("moveto", [174, 112]), ("lineto", [245, 112]),
-        ("curveto", [332, 112, 365, 145, 365, 202]),
-        ("curveto", [365, 260, 322, 289, 245, 289]),
-        ("lineto", [222, 289]), ("lineto", [222, 385]),
-        ("lineto", [174, 385]), ("close", [])
-    ])
-    ctx.path(p_outer, aggdraw.Brush(white))
-    p_inner = path_from([
-        ("moveto", [222, 158]), ("lineto", [247, 158]),
-        ("curveto", [292, 158, 315, 169, 315, 202]),
-        ("curveto", [315, 233, 292, 243, 247, 243]),
-        ("lineto", [222, 243]), ("close", [])
-    ])
-    ctx.path(p_inner, aggdraw.Brush((5, 37, 105, 255)))
-    ctx.flush()
-    # Sweeping S ribbon beneath the P.
-    ribbon = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    rd = ImageDraw.Draw(ribbon)
-    pts = [(322, 270), (286, 255), (247, 258), (207, 274),
-           (171, 299), (151, 324), (157, 347), (181, 361),
-           (220, 358), (263, 342), (306, 324), (343, 314),
-           (365, 321), (369, 339), (352, 355), (324, 366)]
-    pts = [(int(x*scale), int(y*scale)) for x,y in pts]
-    rd.line(pts, fill=white, width=max(5, int(side*.068)), joint="curve")
-    # Smooth the ribbon joins at icon resolution.
-    ribbon = ribbon.filter(ImageFilter.GaussianBlur(max(0.4, side*.0015)))
-    im = Image.alpha_composite(im, layer)
-    im = Image.alpha_composite(im, ribbon)
+    d = ImageDraw.Draw(im)
+    def box(x1,y1,x2,y2):
+        return tuple(int(v*S/512) for v in (x1,y1,x2,y2))
+    white=(255,255,255,255)
+    blue=(5,37,105,255)
+    # Bold upright P with a clear counter.
+    d.rectangle(box(174,112,222,385), fill=white)
+    d.ellipse(box(174,112,365,292), fill=white)
+    d.ellipse(box(222,158,315,244), fill=blue)
+    d.rectangle(box(174,244,222,292), fill=white)
+    # Flowing lower S ribbon built from sampled cubic Bézier curves.
+    def bezier(p0,p1,p2,p3,n=36):
+        out=[]
+        for i in range(n+1):
+            t=i/n; q=1-t
+            x=q*q*q*p0[0]+3*q*q*t*p1[0]+3*q*t*t*p2[0]+t*t*t*p3[0]
+            y=q*q*q*p0[1]+3*q*q*t*p1[1]+3*q*t*t*p2[1]+t*t*t*p3[1]
+            out.append((int(x*S/512),int(y*S/512)))
+        return out
+    pts=[]
+    segments=[
+        ((326,270),(283,252),(244,260),(207,278)),
+        ((207,278),(169,296),(146,322),(158,345)),
+        ((158,345),(174,371),(218,361),(263,343)),
+        ((263,343),(305,324),(344,307),(363,321)),
+        ((363,321),(383,341),(360,360),(325,369))
+    ]
+    for seg in segments:
+        part=bezier(*seg)
+        pts.extend(part if not pts else part[1:])
+    d.line(pts, fill=white, width=max(12,int(S*.068)), joint="curve")
+    # Round the ribbon endpoints.
+    r=max(6,int(S*.034))
+    for x,y in (pts[0],pts[-1]):
+        d.ellipse((x-r,y-r,x+r,y+r),fill=white)
+    im=im.resize((side,side),Image.Resampling.LANCZOS)
     im.save(path)
+
 
 def main() -> None:
     if len(sys.argv) != 3:
