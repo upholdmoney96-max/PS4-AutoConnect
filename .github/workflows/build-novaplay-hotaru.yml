@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 
-# Standalone NovaPlay Connect executable; no Hotaru launcher is shipped.\n# Rebuild after the 1080p60 streaming and low-latency patch.
+# Standalone NovaPlay Connect executable; no Hotaru launcher is shipped.\n# Rebuild after the 1080p60 streaming and low-latency patch.\n# Trigger rebuild after narrowing the video-feeder patch.
 concurrency:
   group: novaplay-hotaru-${{ github.run_id }}
   cancel-in-progress: false
