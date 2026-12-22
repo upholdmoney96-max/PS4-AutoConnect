@@ -166,7 +166,7 @@ static void activate(void) {
 
 static void connect_selected(void) {
     if (app_host_count() <= 0) {
-        ui_register_open();
+        ui_register_open_psn_add(); /* no console yet: authenticate with PSN and fetch its devices */
         return;
     }
     app_connect();
