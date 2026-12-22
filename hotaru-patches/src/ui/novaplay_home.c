@@ -61,6 +61,9 @@ static void nav_paint(void) {
         lv_obj_set_style_shadow_width(V.nav[i], on ? 28 : 0, 0);
         lv_obj_set_style_shadow_opa(V.nav[i], on ? LV_OPA_70 : LV_OPA_TRANSP, 0);
     }
+    bool connect_on = V.focus == NAV_COUNT;
+    lv_obj_set_style_border_width(V.connect, connect_on ? 4 : 3, 0);
+    lv_obj_set_style_shadow_width(V.connect, connect_on ? 44 : 18, 0);
 }
 
 static void console_refresh(void) {
@@ -288,15 +291,20 @@ void novaplay_home_key(uint32_t key) {
         return;
     }
     if (key == LV_KEY_UP) {
-        V.focus = (V.focus + NAV_COUNT - 1) % NAV_COUNT;
+        V.focus = V.focus == NAV_COUNT ? NAV_HOME : (V.focus + NAV_COUNT - 1) % NAV_COUNT;
         nav_paint();
     } else if (key == LV_KEY_DOWN) {
-        V.focus = (V.focus + 1) % NAV_COUNT;
+        V.focus = V.focus == NAV_COUNT ? NAV_HOME : (V.focus + 1) % NAV_COUNT;
+        nav_paint();
+    } else if (key == LV_KEY_RIGHT) {
+        V.focus = NAV_COUNT;
+        nav_paint();
+    } else if (key == LV_KEY_LEFT && V.focus == NAV_COUNT) {
+        V.focus = NAV_HOME;
         nav_paint();
     } else if (key == LV_KEY_ENTER) {
-        activate();
-    } else if (key == LV_KEY_RIGHT && V.focus == NAV_HOME) {
-        connect_selected();
+        if (V.focus == NAV_COUNT) connect_selected();
+        else activate();
     } else if (key == LV_KEY_ESC) {
         /* The dashboard is the top level; keep it on screen. */
     }
