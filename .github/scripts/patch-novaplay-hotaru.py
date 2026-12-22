@@ -93,7 +93,7 @@ def main() -> None:
         "main": "novaplay-connect",
         "title": "NovaPlay Connect",
         "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
@@ -320,7 +320,7 @@ void home_open_settings_panel(int panel) {
         ),
     })
     replace_once(cmake, "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra)",
-                 "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra -Os -ffunction-sections -fdata-sections)\n"
+                 "target_compile_options(novaplay-connect PRIVATE -Wall -Wextra -O2 -ffunction-sections -fdata-sections)\n"
                  "target_link_options(novaplay-connect PRIVATE -Wl,--gc-sections)")
 
     build_script = hotaru / "build.sh"
