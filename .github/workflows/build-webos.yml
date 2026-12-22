@@ -1,238 +1,127 @@
-name: Build webOS IPK
+name: Build NovaPlay native webOS IPK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+    paths:
+      - "scripts/patch-novaplay-hotaru.py"
+      - ".github/workflows/build-webos.yml"
+      - "README.md"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: novaplay-native-webos-\${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    name: Native NovaPlay for LG webOS
+    runs-on: macos-latest
     timeout-minutes: 360
     steps:
-      - name: Checkout project
+      - name: Checkout NovaPlay project
         uses: actions/checkout@v4
 
-      - name: Install build dependencies
-        shell: bash
-        run: |
-          set -euxo pipefail
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 python3-pil unzip
-
-      - name: Install webOS SDK
-        shell: bash
-        run: |
-          set -euxo pipefail
-          SDK_URL="https://github.com/openlgtv/buildroot-nc4/releases/download/webos-a38c582/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz"
-          curl -fL --retry 3 "$SDK_URL" -o /tmp/webos-sdk.tar.gz
-          mkdir -p "$HOME/webos-sdk"
-          tar -xzf /tmp/webos-sdk.tar.gz -C "$HOME/webos-sdk"
-          SDK_DIR="$HOME/webos-sdk/arm-webos-linux-gnueabi_sdk-buildroot"
-          "$SDK_DIR/relocate-sdk.sh"
-          echo "TOOLCHAIN_DIR=$SDK_DIR" >> "$GITHUB_ENV"
-
-      - name: Install protoc
-        shell: bash
-        run: |
-          set -euxo pipefail
-          VERSION="28.3"
-          curl -fL --retry 3 "https://github.com/protocolbuffers/protobuf/releases/download/v${VERSION}/protoc-${VERSION}-linux-x86_64.zip" -o /tmp/protoc.zip
-          sudo unzip -o /tmp/protoc.zip -d /usr/local bin/protoc 'include/*'
-          sudo chmod +x /usr/local/bin/protoc
-          echo "/usr/local/bin" >> "$GITHUB_PATH"
-          protoc --version
-
-      - name: Install Node 22 and webOS CLI
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install webOS CLI
-        shell: bash
-        run: |
-          set -euxo pipefail
-          npm install --global @webos-tools/cli
-          echo "NODE22_BIN=$(dirname "$(command -v node)")" >> "$GITHUB_ENV"
-          node --version
-          ares-package --version
-
-      - name: Fetch and patch upstream sources
-        shell: bash
-        run: |
-          set -euxo pipefail
-          git clone --depth 1 https://github.com/TacticalBill/chiaki-lg.git chiaki-lg
-          git clone --depth 1 --recurse-submodules https://github.com/streetpea/chiaki-ng.git chiaki-ng
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("chiaki-lg/build-webos.sh")
-          s = p.read_text()
-          s = s.replace('export PATH="/usr/bin:/usr/local/bin:$PATH"', 'export PATH="${NODE22_BIN}:/usr/local/bin:/usr/bin:$PATH"')
-          pattern = r'wget -qO "/tmp/miniupnpc-\$ver\.tar\.gz" \\\n\s*"https://miniupnp\.tuxfamily\.org/files/miniupnpc-\$ver\.tar\.gz"'
-          replacement = '''archive="/tmp/miniupnpc-$ver.tar.gz"
-                  if ! curl -fL --retry 3 --connect-timeout 20 --max-time 120 "https://miniupnp.tuxfamily.org/files/miniupnpc-$ver.tar.gz" -o "$archive"; then
-                      curl -fL --retry 3 --connect-timeout 20 --max-time 120 "https://ftp.kaist.ac.kr/macports/distfiles/miniupnpc/miniupnpc-$ver.tar.gz" -o "$archive"
-                  fi
-                  echo "b0c3a27056840fd0ec9328a5a9bac3dc5e0ec6d2e8733349cf577b0aa1e70ac1  $archive" | sha256sum -c -'''
-          s, n = re.subn(pattern, lambda _: replacement, s, count=1)
-          if n != 1:
-              raise SystemExit("MiniUPnP download block did not match; upstream script changed")
-          p.write_text(s)
-          PY
-          grep -n 'export PATH=' chiaki-lg/build-webos.sh
-          grep -n -A8 'Building miniupnpc' chiaki-lg/build-webos.sh
-
-      - name: Apply Brazilian Portuguese interface and app version
+      - name: Install host dependencies
         shell: bash
         run: |
           set -euo pipefail
+          brew install sdl2 pkg-config
+          python3 -m pip install --user --upgrade pillow
+
+      - name: Fetch pinned Hotaru native base
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone https://github.com/renjfk/hotaru-webos.git hotaru
+          git -C hotaru checkout --detach 9f80f93820af958cc08d7721824fba0bfa38490f
+          git -C hotaru submodule update --init --depth 1 chiaki-ng
+          git -C hotaru/chiaki-ng submodule update --init --depth 1 \
+            third-party/curl third-party/jerasure third-party/gf-complete third-party/nanopb
+          echo "HOTARU_BASE_SHA=$(git -C hotaru rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "CHIAKI_NG_SHA=$(git -C hotaru/chiaki-ng rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Apply NovaPlay product experience
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 - <<'PY'
-          from pathlib import Path
           import json
-
-          ui = Path("chiaki-lg/src/ui.c")
-          s = ui.read_text(encoding="utf-8")
-          replacements = {
-              "PS5 Remote Play for webOS": "Remote Play PS4 / PS5 para webOS",
-              "Ready to connect": "PRONTO PARA CONECTAR",
-              "Setup required": "CONFIGURACAO NECESSARIA",
-              "GET KEYS": "OBTER CHAVES",
-              "PS5 IP": "IP DO CONSOLE",
-              "Import chiaki-ng settings": "USAR CHAVES SALVAS / IMPORTAR CONFIGURACOES",
-              "On your PC:": "NO COMPUTADOR:",
-              "Open chiaki-ng on computer": "Abra o chiaki-ng no computador",
-              "Settings -> Config -> Export Settings To File": "Configuracoes -> Exportar configuracoes para arquivo",
-              "Save chiaki-ng-Default.ini": "Salve chiaki-ng-Default.ini",
-              "Copy to the TV via ADB:": "COPIE PARA A TV PELO ADB:",
-              "Or use WebOS Dev Manager for copying file to:": "Ou use o webOS Dev Manager para copiar o arquivo para:",
-              "Then on this screen:": "NESTA TELA:",
-              "Enter your PS5 IP address": "INFORME O IP DO CONSOLE",
-              "Find it on your PS5:": "ENCONTRE O IP NO CONSOLE:",
-              "Connection Status": "Status da conexao",
-              "View Connection Status": "Ver status da conexao",
-              "Look for  IP Address:": "Procure o endereco IP:",
-              "Registration keys: OK": "CHAVES DE REGISTRO: OK",
-              "Just need a valid IP to connect.": "Agora informe um IP valido para conectar.",
-              "Ready to stream": "PRONTO PARA TRANSMITIR",
-              "PS5 IP address:     %s": "IP DO CONSOLE:     %s",
-              "Press  Connect  to begin streaming.": "Selecione CONECTAR para iniciar a transmissao.",
-              "If wakeup is configured the PS5 will": "Se a ativacao estiver configurada, o console",
-              "wake automatically from rest mode.": "sera ativado automaticamente do modo de repouso.",
-              "PS5 IP ADDRESS": "IP DO CONSOLE",
-              "ENTER IP  (arrows + OK)": "INFORME O IP (setas + OK)",
-              "Enter a PS5 IP address above,": "Informe acima o IP do console,",
-              "then press Import Config to load": "depois selecione Importar config. para carregar",
-              "your registration keys.": "suas chaves de registro.",
-              "IP looks good. If you have copied": "IP valido. Se voce copiou",
-              "chiaki-ng-Default.ini to the TV,": "chiaki-ng-Default.ini para a TV,",
-              "press  Import Config  to continue.": "selecione IMPORTAR CONFIG. para continuar.",
-              "Keys imported. Enter the PS5 IP": "Chaves importadas. Informe o IP",
-              "address above, then press Connect.": "acima e selecione CONECTAR.",
-              "Streaming Options": "OPCOES DE TRANSMISSAO",
-              "Saved to config.json": "Salvo em config.json",
-              "VIDEO": "VIDEO",
-              "SESSION": "SESSAO",
-              "PS5 Mode": "Modo PS5",
-              "Settings": "Configuracoes",
-              "Please wait": "Aguarde",
-              "Connect": "Conectar",
-              "Import Config": "Importar config.",
-              "Return": "Voltar",
-          }
-          for before, after in replacements.items():
-              s = s.replace(before, after)
-          # Reuse registration credentials already present in config.json.
-          needle = "} else if (!editing && focus == 13) {"
-          injected = needle + """
-                        /* Reuse keys already saved on this TV; no external INI needed. */
-                        if (ui_has_keys(cfg)) {
-                            if (!ui_valid_ipv4(ip)) {
-                                snprintf(msg, sizeof(msg), "Informe o IP do console.");
-                                focus = 0; continue;
-                            }
-                            if (!ui_write_host(config_path, ip)) {
-                                snprintf(msg, sizeof(msg), "Falha ao salvar o IP.");
-                                continue;
-                            }
-                            ui_reload_cfg(cfg, config_path);
-                            snprintf(msg, sizeof(msg), "Chaves encontradas. Pronto para conectar.");
-                            focus = 14;
-                            continue;
-                        }
-          """
-          if needle not in s:
-              raise SystemExit("Import Config handler not found; refusing unsafe patch")
-          s = s.replace(needle, injected, 1)
-          ui.write_text(s, encoding="utf-8")
-
-          info = Path("chiaki-lg/packaging/appinfo.json")
-          data = json.loads(info.read_text(encoding="utf-8"))
-          data["id"] = "br.com.ps4autoconnect"
-          data["title"] = "PS4 AutoConnect"
-          data["appDescription"] = "PS4 AutoConnect - Remote Play para PS4 e PS5 em portugues"
-          data["version"] = "1.0.2"
-          info.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-          # The upstream setup screen prints the old Chiaki app directory.
-          # Point its ADB copy instructions at this package's actual app ID.
-          ui_text = ui.read_text(encoding="utf-8")
-          ui_text = ui_text.replace(
-              "applications/org.homebrew.chiaki/",
-              "applications/" + data["id"] + "/"
-          )
-          ui.write_text(ui_text, encoding="utf-8")
-          print("Applied PT-BR labels and configured standalone identity br.com.ps4autoconnect 1.0.2")
+          from pathlib import Path
+          p = Path("hotaru/appinfo.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          assert d["id"] == "com.novaplay.tv", d
+          assert d["title"] == "NovaPlay", d
+          assert d["version"] == "3.0.0", d
+          print("Package identity:", d["id"], d["title"], d["version"])
           PY
 
-      - name: Add native chiaki-settings.json import
+      - name: Install LG webOS native SDK
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("chiaki-lg/src/ui.c")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace("chiaki-ng-Default.ini", "chiaki-settings.json")
-          s = s.replace("Import chiaki-ng settings", "Import Chiaki settings JSON")
-          s = s.replace("chiaki-ng INI", "Chiaki JSON / INI")
-          p.write_text(s, encoding="utf-8")
-          PY
-          python3 .github/scripts/patch-chiaki-json-import.py
-          grep -n "config_try_import_chiaki_json" chiaki-lg/src/config_import.c chiaki-lg/src/ui.c
-          python3 .github/scripts/patch-webos-runtime.py
-          grep -n "com.novaplay.remote" chiaki-lg/src/main.c
-          grep -n "CURLOPT_SSL_VERIFYPEER" chiaki-lg/src/main.c
-          python3 .github/scripts/patch-pulseplay-ui.py
-          grep -n "NOVAPLAY" chiaki-lg/src/ui.c | head
-          grep -n "com.novaplay.remote" chiaki-lg/packaging/appinfo.json
+          hotaru/scripts/webos-sdk.sh
 
-      - name: Build IPK
+      - name: Build real libchiaki and hardware streaming client
         shell: bash
         run: |
-          set -euxo pipefail
-          export PATH="$NODE22_BIN:/usr/local/bin:/usr/bin:$PATH"
-          node --version
-          cd chiaki-lg
-          ./build-webos.sh "$GITHUB_WORKSPACE/chiaki-ng" 2>&1 | tee "$GITHUB_WORKSPACE/build-webos.log"
+          set -euo pipefail
+          hotaru/scripts/chiaki-lib-build-webos.sh
+
+      - name: Fetch LVGL and run native host tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v8.3.11 https://github.com/lvgl/lvgl.git hotaru/third_party/lvgl
+          cd hotaru
+          tests/host/run.sh
+
+      - name: Build NovaPlay IPK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd hotaru
+          ./build.sh
           shopt -s nullglob
-          packages=(build-webos/*.ipk)
-          if [ "${#packages[@]}" -eq 0 ]; then
-            echo "Build completed without producing an IPK"
+          packages=(dist/*.ipk)
+          if [ "\${#packages[@]}" -ne 1 ]; then
+            echo "Expected exactly one IPK, found \${#packages[@]}"
+            printf '%s\n' "\${packages[@]}"
             exit 1
           fi
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "${packages[@]}" "$GITHUB_WORKSPACE/output/"
+          ipk="\${packages[0]}"
+          mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/NovaPlay-3.0.0-arm.ipk"
+          cd "$RUNNER_TEMP/ipk-check"
+          ar x "$GITHUB_WORKSPACE/output/NovaPlay-3.0.0-arm.ipk"
+          test -f control.tar.gz
+          test -f data.tar.gz
+          tar -xOf control.tar.gz ./control > control.txt || tar -xOf control.tar.gz control > control.txt
+          grep -q '^Package: com.novaplay.tv$' control.txt
+          tar -tzf data.tar.gz | grep -E '(^|/)appinfo.json$'
+          tar -xOf data.tar.gz ./appinfo.json > appinfo.json || tar -xOf data.tar.gz appinfo.json > appinfo.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("appinfo.json", encoding="utf-8"))
+          assert d["id"] == "com.novaplay.tv", d
+          assert d["title"] == "NovaPlay", d
+          assert d["version"] == "3.0.0", d
+          print("Verified IPK:", d["id"], d["title"], d["version"])
+          PY
+          cd "$GITHUB_WORKSPACE/output"
+          shasum -a 256 NovaPlay-3.0.0-arm.ipk > NovaPlay-3.0.0-arm.ipk.sha256
+          ls -lh *
 
-      - name: Upload IPK
+      - name: Upload NovaPlay native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: PS4-AutoConnect-IPK
+          name: NovaPlay-native-webOS-3.0.0
           path: |
-            output/*.ipk
-            build-webos.log
+            output/NovaPlay-3.0.0-arm.ipk
+            output/NovaPlay-3.0.0-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
