@@ -1,8 +1,8 @@
-name: Build NovaPlay Connect for LG webOS (Hotaru base)
+name: Build NovaPlay Connect native webOS app
 
 on:
   push:
-    branches: [novaplay-hotaru-rebuild]
+    branches: [novaplay-connect-native]
     paths:
       - ".github/workflows/build-novaplay-hotaru.yml"
       - ".github/scripts/**"
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Native NovaPlay Connect webOS IPK (Linux ARM64)
+    name: Native NovaPlay Connect webOS app (Linux ARM64)
     # The webOS SDK and ares-cli-rs both publish native Linux ARM64 builds.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
@@ -44,18 +44,19 @@ jobs:
           path: ~/webos-sdk
           key: novaplay-webos-sdk-linux-arm64-d7ed7ee6-ares070
 
-      - name: Get pinned Hotaru native base
+      - name: Fetch pinned PS Remote Play transport sources
         run: |
           git clone https://github.com/renjfk/hotaru-webos.git hotaru
           git -C hotaru checkout 9f80f93820af958cc08d7721824fba0bfa38490f
           git -C hotaru submodule update --init --recursive
 
-      - name: Apply NovaPlay dashboard and branding to Hotaru
+      - name: Build independent NovaPlay Connect native launcher
         run: |
           python3 -m py_compile .github/scripts/patch-novaplay-hotaru.py
           python3 .github/scripts/patch-novaplay-hotaru.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/hotaru"
           grep -q 'com.novaplay.connect' hotaru/appinfo.json
-          grep -q 'novaplay_home_create' hotaru/src/ui/home.c
+          grep -q '"main": "novaplay-connect"' hotaru/appinfo.json
+          grep -q 'add_executable(novaplay-connect' hotaru/CMakeLists.txt
           test -s hotaru/src/ui/novaplay_home.c
 
       - name: Install the webOS Linux ARM64 SDK
@@ -79,30 +80,35 @@ jobs:
           test -s out/chiaki-lib-staging/lib/libjson-c.a
           test -s out/chiaki-lib-staging/include/json-c/json.h
 
-      - name: Build native NovaPlay Connect IPK
+      - name: Build native NovaPlay Connect native IPK
         working-directory: hotaru
         run: |
           set -euxo pipefail
           ARES_BIN="$HOME/webos-sdk/bin/ares-cli-rs-v0.7.0-linux-aarch64" ./build.sh
-          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.connect_1.0.0_arm.ipk' -print -quit)"
+          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.connect_1.0.1_arm.ipk' -print -quit)"
           test -n "$IPK"
           ar t "$IPK"
           APP_ROOT="usr/palm/applications/com.novaplay.connect"
           ar p "$IPK" data.tar.gz | tar -tzf - | grep -Fx "$APP_ROOT/appinfo.json"
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/appinfo.json" > /tmp/novaplay-connect-appinfo.json
-          jq -e '.id == "com.novaplay.connect" and .title == "NovaPlay Connect" and .version == "1.0.0" and .type == "native"' /tmp/novaplay-connect-appinfo.json
-          ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/hotaru" > /tmp/novaplay-connect-native
+          jq -e '.id == "com.novaplay.connect" and .title == "NovaPlay Connect" and .version == "1.0.1" and .type == "native" and .main == "novaplay-connect"' /tmp/novaplay-connect-appinfo.json
+          ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/novaplay-connect" > /tmp/novaplay-connect-native
           file /tmp/novaplay-connect-native | grep -q 'ELF 32-bit LSB.*ARM'
           readelf -h /tmp/novaplay-connect-native | grep -q 'Machine:.*ARM'
+          if ar p "$IPK" data.tar.gz | tar -tzf - | grep -q "$APP_ROOT/hotaru$"; then
+            echo 'Unexpected Hotaru executable inside NovaPlay Connect package'
+            exit 1
+          fi
+          test "$(stat -c %s /tmp/novaplay-connect-native)" -lt 5500000
           ar p "$IPK" data.tar.gz | tar -tzf - | grep -Fx "$APP_ROOT/icon.png"
           ar p "$IPK" data.tar.gz | tar -tzf - | grep -Fx "$APP_ROOT/largeIcon.png"
           sha256sum "$IPK" | tee "$IPK.sha256"
           echo "IPK=$IPK" >> "$GITHUB_ENV"
 
-      - name: Upload NovaPlay Connect IPK
+      - name: Upload NovaPlay Connect native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPlay-Connect-webOS-1.0.0
+          name: NovaPlay-Connect-webOS-1.0.1
           path: |
             hotaru/${{ env.IPK }}
             hotaru/${{ env.IPK }}.sha256
