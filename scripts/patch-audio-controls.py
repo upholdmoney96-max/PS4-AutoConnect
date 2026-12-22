@@ -288,7 +288,7 @@ static void audio_apply(int row, int value) {
         'static const char *const sym[SET__N] = { LV_SYMBOL_VIDEO, "", "", LV_SYMBOL_LIST, "" };',
         'static const char *const sym[SET__N] = { LV_SYMBOL_VIDEO, "", "", LV_SYMBOL_LIST, "", LV_SYMBOL_VOLUME_MID };')
     replace_once(root, "tests/host/harness.c",
-        'config_load() && c->stream.bitrate_kbps == 20000 && c->stream.fps == 60',
+        'config_load() && c->stream.bitrate_kbps == 15000 && c->stream.fps == 60',
         'config_load() && c->stream.bitrate_kbps == 20000 && c->stream.fps == 60')
     replace_once(root, "tests/host/harness.c",
         'st->width == 1920 && st->height == 1080 && st->bitrate_kbps == 15000',
