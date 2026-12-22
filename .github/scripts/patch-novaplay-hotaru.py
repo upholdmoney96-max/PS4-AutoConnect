@@ -107,8 +107,8 @@ def main() -> None:
                  "void home_key(uint32_t k) {\n    if (novaplay_home_active()) { novaplay_home_key(k); return; }\n    if (app_conn_state() == CONN_CONNECTING)")
     replace_once(home, "bool home_back(void) {\n    if (app_conn_state() == CONN_CONNECTING)",
                  "bool home_back(void) {\n    if (novaplay_home_active()) return novaplay_home_back();\n    if (app_conn_state() == CONN_CONNECTING)")
-    replace_once(home, "        case HOME_ROW:\\n            if (g.sec == HOME_SETTINGS) section_set(HOME_CONSOLES, true);\\n            else used = false; /* the top level: the remote's Back may exit */\\n            break;",
-                 "        case HOME_ROW:\\n            if (g.sec == HOME_SETTINGS) { section_set(HOME_CONSOLES, true); novaplay_home_show(true); }\\n            else used = false; /* the top level: the remote's Back may exit */\\n            break;")
+    replace_once(home, "        case HOME_ROW:\n            if (g.sec == HOME_SETTINGS) section_set(HOME_CONSOLES, true);\n            else used = false; /* the top level: the remote's Back may exit */\n            break;",
+                 "        case HOME_ROW:\n            if (g.sec == HOME_SETTINGS) { section_set(HOME_CONSOLES, true); novaplay_home_show(true); }\n            else used = false; /* the top level: the remote's Back may exit */\n            break;")
     replace_once(home, "void home_section_step(int dir) {\n    int s = g.sec + (dir > 0 ? 1 : -1);",
                  "void home_section_step(int dir) {\n    if (novaplay_home_active()) { novaplay_home_key(dir > 0 ? LV_KEY_DOWN : LV_KEY_UP); return; }\n    int s = g.sec + (dir > 0 ? 1 : -1);")
     replace_once(home, "        case APP_CHANGED_PIN: break;\n    }\n}\n\nvoid home_values_changed(void)",
