@@ -90,7 +90,7 @@ jobs:
           APP_ROOT="usr/palm/applications/com.novaplay.connect"
           ar p "$IPK" data.tar.gz | tar -tzf - | grep -Fx "$APP_ROOT/appinfo.json"
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/appinfo.json" > /tmp/novaplay-connect-appinfo.json
-          jq -e '.id == "com.novaplay.connect" and .title == "NovaPlay" and .version == "1.0.0" and .type == "native"' /tmp/novaplay-connect-appinfo.json
+          jq -e '.id == "com.novaplay.connect" and .title == "NovaPlay Connect" and .version == "1.0.0" and .type == "native"' /tmp/novaplay-connect-appinfo.json
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/hotaru" > /tmp/novaplay-connect-native
           file /tmp/novaplay-connect-native | grep -q 'ELF 32-bit LSB.*ARM'
           readelf -h /tmp/novaplay-connect-native | grep -q 'Machine:.*ARM'
