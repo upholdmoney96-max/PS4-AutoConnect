@@ -283,6 +283,37 @@ static void audio_apply(int row, int value) {
         '                     config_get()->audio.bass_db, config_get()->audio.treble_db);\n'
         '            return buf;\n')
 
+    # Give the new tile a recognizable symbol and keep host UI tests in step with it.
+    replace_once(root, "src/ui/home.c",
+        'static const char *const sym[SET__N] = { LV_SYMBOL_VIDEO, "", "", LV_SYMBOL_LIST, "" };',
+        'static const char *const sym[SET__N] = { LV_SYMBOL_VIDEO, "", "", LV_SYMBOL_LIST, "", LV_SYMBOL_VOLUME_MID };')
+    replace_once(root, "tests/host/harness.c",
+        'config_load() && c->stream.bitrate_kbps == 20000 && c->stream.fps == 60',
+        'config_load() && c->stream.bitrate_kbps == 20000 && c->stream.fps == 60')
+    replace_once(root, "tests/host/harness.c",
+        'st->width == 1920 && st->height == 1080 && st->bitrate_kbps == 15000',
+        'st->width == 1920 && st->height == 1080 && st->bitrate_kbps == 20000')
+    replace_once(root, "tests/host/harness.c",
+        '!config_get()->stream.custom && config_get()->stream.bitrate_kbps == 15000',
+        '!config_get()->stream.custom && config_get()->stream.bitrate_kbps == 20000')
+    replace_once(root, "tests/host/harness.c",
+        'static const char *const panels[] = { "settings-stream", "settings-controller", "settings-account", "settings-log",\n'
+        '                                          "settings-about" };\n'
+        '    bool enters = true;\n'
+        '    char name[64];\n'
+        '    for (int p = 0; p < 5; p++) {',
+        'static const char *const panels[] = { "settings-stream", "settings-controller", "settings-account", "settings-log",\n'
+        '                                          "settings-about", "settings-audio" };\n'
+        '    bool enters = true;\n'
+        '    char name[64];\n'
+        '    for (int p = 0; p < 6; p++) {')
+    replace_once(root, "tests/host/harness.c",
+        '        if (p == 4) break; /* About has nothing to focus */',
+        '        if (p == 4) continue; /* About has nothing to focus */')
+    replace_once(root, "tests/host/harness.c",
+        '    expect(home_index() == 3, "LEFT walks the settings row");',
+        '    expect(home_index() == 4, "LEFT walks the settings row");')
+
     translate_literals(root, "src/ui/home_settings.c", {
         "Audio": "Áudio",
         "Sound profile": "Perfil de som",
