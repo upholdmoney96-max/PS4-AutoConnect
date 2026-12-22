@@ -160,7 +160,7 @@ def main() -> None:
     replace_once(root, "src/ui/home_settings.c",
         'static const char *const g_names[SET__N] = { "Transmissão", "Controle", "Minha Conta PSN", "Registros", "Sobre o app" };\n'
         'static const uint32_t g_tints[SET__N] = { 0x1d4f9c, 0x58308f, 0x0e6b78, 0x334055, 0x27406a };\n',
-        'static const char *const g_names[SET__N] = { "Stream", "Controller", "PSN account", "Log", "About", "Audio" };\n'
+        'static const char *const g_names[SET__N] = { "Transmissão", "Controle", "Minha Conta PSN", "Registros", "Sobre o app", "Áudio" };\n'
         'static const uint32_t g_tints[SET__N] = { 0x1d4f9c, 0x58308f, 0x0e6b78, 0x334055, 0x27406a, 0x245b91 };\n')
     replace_once(root, "src/ui/home_settings.c",
         'static const char *const g_smooth_opts[] = { "Off", "100 ms", "150 ms", "200 ms" };\n',
@@ -172,7 +172,7 @@ def main() -> None:
         '    lv_obj_t *audio_big, *audio_note;                                 /* Audio summary */\n')
     replace_once(root, "src/ui/home_settings.c",
         '    { "Equilibrado", 1920, 1080, 60, 15000 },',
-        '    { "Balanced", 1920, 1080, 60, 20000 },')
+        '    { "Equilibrado", 1920, 1080, 60, 20000 },')
     anchor = 'static void build_pad(void) {\n'
     audio_code = r'''
 /* ---------- low-latency audio profiles ---------- */
@@ -312,7 +312,25 @@ static void audio_apply(int row, int value) {
         '        if (p == 4) continue; /* About has nothing to focus */')
     replace_once(root, "tests/host/harness.c",
         '    expect(home_index() == 3, "LEFT walks the settings row");',
-        '    expect(home_index() == 4, "LEFT walks the settings row");')
+        '    expect(home_index() == 4, "LEFT walks the settings row");
+
+    /* Audio profile, custom EQ and persistence. */
+    key(SDLK_RIGHT); /* Audio */
+    key(SDLK_DOWN);  /* enter the Audio panel */
+    audio_settings_t *audio = &config_get()->audio;
+    key(SDLK_RIGHT); /* Original -> Game */
+    bool game_profile = audio->bass_db == 2 && audio->treble_db == 1;
+    key(SDLK_DOWN);  /* Bass */
+    key(SDLK_LEFT);  /* customize bass */
+    bool custom_profile = audio->bass_db == 1 && audio->treble_db == 1;
+    pad_btn(0x132);  /* leave the panel */
+    pump(1000);      /* save the audio profile */
+    config_load();
+    expect(game_profile && custom_profile && config_get()->audio.bass_db == 1 &&
+               config_get()->audio.treble_db == 1 && config_get()->audio.volume_pct == 100,
+           "Audio: presets, manual EQ and saved settings work");
+    key(SDLK_LEFT); /* back to About for the remaining navigation test */
+')
 
     translate_literals(root, "src/ui/home_settings.c", {
         "Audio": "Áudio",
