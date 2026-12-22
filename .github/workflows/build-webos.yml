@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euxo pipefail
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 unzip
+          sudo apt-get install -y build-essential cmake make pkg-config wget curl git python3 python3-pil unzip
 
       - name: Install webOS SDK
         shell: bash
@@ -206,6 +206,9 @@ jobs:
           python3 .github/scripts/patch-webos-runtime.py
           grep -n "br.com.ps4autoconnect" chiaki-lg/src/main.c
           grep -n "CURLOPT_SSL_VERIFYPEER" chiaki-lg/src/main.c
+          python3 .github/scripts/patch-pulseplay-ui.py
+          grep -n "PULSEPLAY" chiaki-lg/src/ui.c | head
+          grep -n "com.pulseplay.remote" chiaki-lg/packaging/appinfo.json
 
       - name: Build IPK
         shell: bash
