@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# Keep an active native build alive when another commit is pushed.
+# GitHub's default concurrency cancellation was interrupting the long ARM toolchain build.
 concurrency:
   group: novaplay-hotaru-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -58,7 +60,7 @@ jobs:
         id: chiaki
         uses: actions/cache@v4
         with:
-          path:
+          path: |
             hotaru/out/chiaki-lib-staging
             hotaru/out/chiaki-lib-build
           key: novaplay-libchiaki-${{ runner.arch }}-43728af2e639fecb8a7af1cd68c29820a40de973-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
