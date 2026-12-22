@@ -118,3 +118,5 @@ jobs:
             hotaru/${{ env.IPK }}.sha256
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild after updating the PlayStation symbol app icon.
