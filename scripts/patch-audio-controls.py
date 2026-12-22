@@ -53,9 +53,12 @@ def main() -> None:
     replace_once(root, "src/config/config.c",
         '    if (s->fps != 30 && s->fps != 60) s->fps = g_defaults.stream.fps;\n',
         '    if (s->fps != 30 && s->fps != 60) s->fps = g_defaults.stream.fps;\n'
-        '    g_config.audio.bass_db = LV_CLAMP(-6, g_config.audio.bass_db, 6);\n'
-        '    g_config.audio.treble_db = LV_CLAMP(-6, g_config.audio.treble_db, 6);\n'
-        '    g_config.audio.volume_pct = LV_CLAMP(50, g_config.audio.volume_pct, 100);\n')
+        '    if (g_config.audio.bass_db < -6) g_config.audio.bass_db = -6;\n'
+        '    if (g_config.audio.bass_db > 6) g_config.audio.bass_db = 6;\n'
+        '    if (g_config.audio.treble_db < -6) g_config.audio.treble_db = -6;\n'
+        '    if (g_config.audio.treble_db > 6) g_config.audio.treble_db = 6;\n'
+        '    if (g_config.audio.volume_pct < 50) g_config.audio.volume_pct = 50;\n'
+        '    if (g_config.audio.volume_pct > 100) g_config.audio.volume_pct = 100;\n')
 
     # NDL processes decoded 48 kHz S16LE stereo directly on its existing audio feeder thread.
     # The EQ is sample-by-sample and introduces no added queue, sleep, or resampling stage.
@@ -78,15 +81,21 @@ def main() -> None:
         "};\n\n"
         "void ndl_set_audio_settings(const audio_settings_t *s) {\n"
         "    if (!s) return;\n"
-        "    SDL_AtomicSet(&g_audio_bass_db, LV_CLAMP(-6, s->bass_db, 6));\n"
-        "    SDL_AtomicSet(&g_audio_treble_db, LV_CLAMP(-6, s->treble_db, 6));\n"
-        "    SDL_AtomicSet(&g_audio_volume_pct, LV_CLAMP(50, s->volume_pct, 100));\n"
+        "    int bass = s->bass_db, treble = s->treble_db, volume = s->volume_pct;\n"
+        "    if (bass < -6) bass = -6; if (bass > 6) bass = 6;\n"
+        "    if (treble < -6) treble = -6; if (treble > 6) treble = 6;\n"
+        "    if (volume < 50) volume = 50; if (volume > 100) volume = 100;\n"
+        "    SDL_AtomicSet(&g_audio_bass_db, bass);\n"
+        "    SDL_AtomicSet(&g_audio_treble_db, treble);\n"
+        "    SDL_AtomicSet(&g_audio_volume_pct, volume);\n"
         "}\n")
     replace_once(root, "src/media/ndl.c",
-        "    g.loaded = true;\n    g.loaded_ms = now_ms();\n",
+        "bool ndl_open(const stream_settings_t *stream) {\n    if (g.loaded) return true;\n    if (!stream || !api_load()) return false;\n",
+        "bool ndl_open(const stream_settings_t *stream) {\n"
+        "    if (g.loaded) return true;\n"
+        "    if (!stream || !api_load()) return false;\n"
         "    memset(g_audio_bass_lp, 0, sizeof(g_audio_bass_lp));\n"
-        "    memset(g_audio_treble_lp, 0, sizeof(g_audio_treble_lp));\n"
-        "    g.loaded = true;\n    g.loaded_ms = now_ms();\n")
+        "    memset(g_audio_treble_lp, 0, sizeof(g_audio_treble_lp));\n")
     replace_once(root, "src/media/ndl.c",
         "bool ndl_push_audio(const uint8_t *pcm, size_t len, int64_t pts_us) {\n"
         "    (void)pts_us;\n"
@@ -121,9 +130,6 @@ def main() -> None:
         "    int r = g_api.kind == NDL_V1\n"
         "                ? ndl_v1_audio_play(pcm, (unsigned int)len)\n"
         "                : g_api.api.audio_play((void *)pcm, (unsigned int)len, (long long)(now_ms() - g.loaded_ms));\n")
-    replace_once(root, "src/media/ndl.c",
-        "bool ndl_open(const stream_settings_t *stream) {\n",
-        "bool ndl_open(const stream_settings_t *stream) {\n")
     replace_once(root, "src/media/ndl.c",
         "bool ndl_available(void) { return false; }\n",
         "bool ndl_available(void) { return false; }\n"
@@ -188,6 +194,8 @@ static void audio_profile_apply(audio_settings_t *a, int i) {
         default: return; /* Custom is a label for manual settings, not a reset */
     }
 }
+
+static void refresh_audio(void);
 
 static void build_audio(void) {
     audio_settings_t *a = &config_get()->audio;
