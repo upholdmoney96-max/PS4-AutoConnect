@@ -59,12 +59,12 @@ static void nav_paint(void) {
         lv_obj_set_style_border_color(V.nav[i], lv_color_hex(on ? 0x22b7ff : 0x18366f), 0);
         lv_obj_set_style_border_width(V.nav[i], on ? 3 : 1, 0);
         lv_obj_set_style_shadow_color(V.nav[i], lv_color_hex(0x087cff), 0);
-        lv_obj_set_style_shadow_width(V.nav[i], on ? 28 : 0, 0);
+        lv_obj_set_style_shadow_width(V.nav[i], on ? 14 : 0, 0);
         lv_obj_set_style_shadow_opa(V.nav[i], on ? LV_OPA_70 : LV_OPA_TRANSP, 0);
     }
     bool connect_on = V.focus == NAV_COUNT;
     lv_obj_set_style_border_width(V.connect, connect_on ? 4 : 3, 0);
-    lv_obj_set_style_shadow_width(V.connect, connect_on ? 44 : 18, 0);
+    lv_obj_set_style_shadow_width(V.connect, connect_on ? 20 : 8, 0);
 }
 
 static void console_refresh(void) {
@@ -242,7 +242,7 @@ void novaplay_home_create(lv_obj_t *parent) {
     lv_obj_set_style_border_color(V.connect, lv_color_hex(0x20c4ff), 0);
     lv_obj_set_style_border_width(V.connect, 3, 0);
     lv_obj_set_style_shadow_color(V.connect, lv_color_hex(0x087cff), 0);
-    lv_obj_set_style_shadow_width(V.connect, 32, 0);
+    lv_obj_set_style_shadow_width(V.connect, 14, 0);
     lv_obj_set_style_shadow_opa(V.connect, LV_OPA_70, 0);
     V.connect_label = label(V.connect, 0, 32, 650, LV_SYMBOL_PLAY "   Conectar ao PS4", FONT_HERO, 0xffffff);
 
@@ -260,7 +260,7 @@ void novaplay_home_create(lv_obj_t *parent) {
 
     nav_paint();
     console_refresh();
-    V.timer = lv_timer_create(timer_refresh, 1500, NULL);
+    V.timer = lv_timer_create(timer_refresh, 2500, NULL);
 }
 
 bool novaplay_home_active(void) { return V.root && V.active; }
