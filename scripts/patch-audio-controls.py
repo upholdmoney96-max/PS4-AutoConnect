@@ -312,7 +312,7 @@ static void audio_apply(int row, int value) {
         '        if (p == 4) continue; /* About has nothing to focus */')
     replace_once(root, "tests/host/harness.c",
         '    expect(home_index() == 3, "LEFT walks the settings row");',
-        '    expect(home_index() == 4, "LEFT walks the settings row");
+        """    expect(home_index() == 4, "LEFT walks the settings row");
 
     /* Audio profile, custom EQ and persistence. */
     key(SDLK_RIGHT); /* Audio */
@@ -330,7 +330,8 @@ static void audio_apply(int row, int value) {
                config_get()->audio.treble_db == 1 && config_get()->audio.volume_pct == 100,
            "Audio: presets, manual EQ and saved settings work");
     key(SDLK_LEFT); /* back to About for the remaining navigation test */
-')
+""")
+
 
     translate_literals(root, "src/ui/home_settings.c", {
         "Audio": "Áudio",
