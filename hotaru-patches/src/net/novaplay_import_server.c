@@ -265,3 +265,5 @@ bool novaplay_import_server_take(char *path, size_t path_size) {
     snprintf(path, path_size, "%s", IMPORT_FILE);
     return true;
 }
+
+bool novaplay_import_server_running(void) { return g_thread != NULL && SDL_AtomicGet(&g_running); }
