@@ -84,13 +84,13 @@ jobs:
         run: |
           set -euxo pipefail
           ARES_BIN="$HOME/webos-sdk/bin/ares-cli-rs-v0.7.0-linux-aarch64" ./build.sh
-          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.tv_3.0.1_arm.ipk' -print -quit)"
+          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.tv_3.0.2_arm.ipk' -print -quit)"
           test -n "$IPK"
           ar t "$IPK"
           APP_ROOT="usr/palm/applications/com.novaplay.tv"
           ar p "$IPK" data.tar.gz | tar -tzf - | grep -Fx "$APP_ROOT/appinfo.json"
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/appinfo.json" > /tmp/novaplay-appinfo.json
-          jq -e '.id == "com.novaplay.tv" and .title == "NovaPlay" and .version == "3.0.1" and .type == "native"' /tmp/novaplay-appinfo.json
+          jq -e '.id == "com.novaplay.tv" and .title == "NovaPlay" and .version == "3.0.2" and .type == "native"' /tmp/novaplay-appinfo.json
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/hotaru" > /tmp/novaplay-native
           file /tmp/novaplay-native | grep -q 'ELF 32-bit LSB.*ARM'
           readelf -h /tmp/novaplay-native | grep -q 'Machine:.*ARM'
@@ -102,7 +102,7 @@ jobs:
       - name: Upload NovaPlay IPK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPlay-webOS-3.0.1
+          name: NovaPlay-webOS-3.0.2
           path: |
             hotaru/${{ env.IPK }}
             hotaru/${{ env.IPK }}.sha256
