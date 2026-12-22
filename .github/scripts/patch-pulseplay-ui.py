@@ -37,7 +37,7 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
     set_color(r, 0x03, 0x06, 0x16, 0xff);
     fill_rect(r, 0, 0, sw, sh);
 
-    /* PulsePlay's own visual language: layered orbital bands, not Chiaki's
+    /* NovaPlay's own visual language: layered orbital bands, not Chiaki's
        former setup wizard. */
     set_color(r, 0x05, 0x0d, 0x28, 0xff);
     fill_rounded_rect(r, 28, 22, 1864, 1036, 30);
@@ -56,7 +56,7 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
     set_color(r, 0x03, 0x06, 0x16, 0xff);
     draw_text_centered(r, 112, 93, "P", 5);
     set_color(r, 0xf1, 0xf6, 0xff, 0xff);
-    draw_text(r, 172, 68, "PULSEPLAY", 5);
+    draw_text(r, 172, 68, "NOVAPLAY", 5);
     set_color(r, 0x7c, 0xa8, 0xe8, 0xff);
     draw_text(r, 174, 118, "REMOTE PLAY  /  PS4 + PS5", 2);
 
@@ -107,7 +107,7 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
     draw_text(r, 148, 674, has_keys ? "CHAVES IMPORTADAS" : "AGUARDANDO ARQUIVO CHIAKI", 2);
 
     set_color(r, 0x00, 0x82, 0xff, 0xff);
-    draw_text(r, 116, 774, "PULSEPLAY  |  CONECTE-SE E CONTINUE", 2);
+    draw_text(r, 116, 774, "NOVAPLAY  |  CONECTE-SE E CONTINUE", 2);
 
     /* Right console panel */
     set_color(r, 0x08, 0x16, 0x39, 0xff);
@@ -156,7 +156,7 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
     set_color(r, 0x00, 0x8f, 0xff, 0xff);
     fill_rect(r, 100, 900, 5, 58);
     set_color(r, 0xf2, 0xf6, 0xff, 0xff);
-    draw_text(r, 132, 894, "PULSEPLAY", 2);
+    draw_text(r, 132, 894, "NOVAPLAY", 2);
     set_color(r, 0x8f, 0xb7, 0xef, 0xff);
     draw_text(r, 132, 934, "SEU PS4 NA TELA GRANDE", 2);
     if (msg && msg[0]) {
@@ -171,24 +171,24 @@ static void render_setup_screen(SDL_Renderer *r, const char *status,
 src = src[:start] + replacement + "\n\n" + src[end:]
 
 # Rebrand the loading / status screen.
-src = src.replace('"CHIAKI", 3', '"PULSEPLAY", 3')
+src = src.replace('"CHIAKI", 3', '"NOVAPLAY", 3')
 src = src.replace('"Please wait", 2', '"AGUARDE", 2')
 ui.write_text(src, encoding="utf-8")
 
 # Rebrand package identity and point it at the new art.
 info = ROOT / "packaging/appinfo.json"
 data = json.loads(info.read_text(encoding="utf-8"))
-data["id"] = "com.pulseplay.remote"
-data["title"] = "PulsePlay"
-data["appDescription"] = "PulsePlay - Remote Play para PS4 e PS5"
+data["id"] = "com.novaplay.remote"
+data["title"] = "NovaPlay"
+data["appDescription"] = "NovaPlay - Remote Play para PS4 e PS5"
 data["version"] = "2.0.0"
-data["vendor"] = "PulsePlay"
+data["vendor"] = "NovaPlay"
 data["bgColor"] = "#030616"
 data["iconColor"] = "#007BFF"
 data["splashColor"] = "#030616"
 info.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-# Generate original PulsePlay artwork during CI (no upstream artwork reused).
+# Generate original NovaPlay artwork during CI (no upstream artwork reused).
 art = ROOT / "packaging"
 art.mkdir(parents=True, exist_ok=True)
 font_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -225,7 +225,7 @@ bb = cd.textbbox((0,0), "P", font=cf)
 cd.text(((680-(bb[2]-bb[0]))/2+0, 150), "P", font=cf, fill=(245,250,255), stroke_width=3, stroke_fill=(0,145,255))
 title = ImageFont.truetype(font_bold, 126)
 sub = ImageFont.truetype(font_regular, 42)
-cd.text((650, 260), "PULSEPLAY", font=title, fill=(245,250,255), stroke_width=2, stroke_fill=(0,90,220))
+cd.text((650, 260), "NOVAPLAY", font=title, fill=(245,250,255), stroke_width=2, stroke_fill=(0,90,220))
 cd.text((660, 425), "REMOTE PLAY  /  PS4 + PS5", font=sub, fill=(125,185,255))
 cd.rounded_rectangle((650, 590, 1700, 760), radius=34, fill=(7,20,54), outline=(0,110,230), width=6)
 cd.text((710, 640), "SEU CONSOLE NA TELA GRANDE", font=ImageFont.truetype(font_bold, 48), fill=(235,245,255))
@@ -234,4 +234,4 @@ cd.rounded_rectangle((1130, 825, 1670, 990), radius=75, fill=(8,14,32), outline=
 cd.ellipse((1210, 870, 1290, 950), fill=(20,34,65), outline=(120,180,255), width=5)
 cd.ellipse((1490, 870, 1570, 950), fill=(20,34,65), outline=(120,180,255), width=5)
 cover.save(art / "pulseplay-cover.png", optimize=True)
-print("Applied PulsePlay 2.0.0 dashboard, original icon and cover.")
+print("Applied NovaPlay 2.0.0 dashboard, original icon and cover.")
