@@ -70,6 +70,8 @@ jobs:
             hotaru/out/chiaki-lib-staging
             hotaru/out/chiaki-lib-build
           key: novaplay-libchiaki-linux-arm64-43728af2e639fecb8a7af1cd68c29820a40de973-${{ hashFiles('.github/scripts/patch-novaplay-hotaru.py') }}
+          restore-keys: |
+            novaplay-libchiaki-linux-arm64-43728af2e639fecb8a7af1cd68c29820a40de973-
 
       - name: Build libchiaki for webOS
         if: steps.chiaki.outputs.cache-hit != 'true'
@@ -85,13 +87,13 @@ jobs:
         run: |
           set -euxo pipefail
           ARES_BIN="$HOME/webos-sdk/bin/ares-cli-rs-v0.7.0-linux-aarch64" ./build.sh
-          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.connect_1.0.1_arm.ipk' -print -quit)"
+          IPK="$(find dist -maxdepth 1 -type f -name 'com.novaplay.connect_1.0.2_arm.ipk' -print -quit)"
           test -n "$IPK"
           ar t "$IPK"
           APP_ROOT="usr/palm/applications/com.novaplay.connect"
           ar p "$IPK" data.tar.gz | tar -tzf - | grep -Fx "$APP_ROOT/appinfo.json"
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/appinfo.json" > /tmp/novaplay-connect-appinfo.json
-          jq -e '.id == "com.novaplay.connect" and .title == "NovaPlay Connect" and .version == "1.0.1" and .type == "native" and .main == "novaplay-connect"' /tmp/novaplay-connect-appinfo.json
+          jq -e '.id == "com.novaplay.connect" and .title == "NovaPlay Connect" and .version == "1.0.2" and .type == "native" and .main == "novaplay-connect"' /tmp/novaplay-connect-appinfo.json
           ar p "$IPK" data.tar.gz | tar -xzOf - "$APP_ROOT/novaplay-connect" > /tmp/novaplay-connect-native
           file /tmp/novaplay-connect-native | grep -q 'ELF 32-bit LSB.*ARM'
           readelf -h /tmp/novaplay-connect-native | grep -q 'Machine:.*ARM'
@@ -108,7 +110,7 @@ jobs:
       - name: Upload NovaPlay Connect native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPlay-Connect-webOS-1.0.1
+          name: NovaPlay-Connect-native-webOS-1.0.2
           path: |
             hotaru/${{ env.IPK }}
             hotaru/${{ env.IPK }}.sha256
