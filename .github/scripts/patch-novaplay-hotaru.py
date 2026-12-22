@@ -93,7 +93,7 @@ def main() -> None:
         "main": "novaplay-connect",
         "title": "NovaPlay Connect",
         "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
@@ -244,6 +244,39 @@ void home_open_settings_panel(int panel) {
         '#define UPDATE_REPO "upholdmoney96-max/PS4-AutoConnect"',
     })
 
+
+
+    # Remove the upstream product's visible labels and runtime environment names.
+    replace_many(hotaru / "src/chiaki/session.h", {
+        '"Hotaru needs webOS 4 or newer"': '"NovaPlay Connect requires webOS 4 or newer"',
+    })
+    replace_many(hotaru / "src/config/config.c", {
+        '"HOTARU_CONFIG_DIR"': '"NOVAPLAY_CONNECT_CONFIG_DIR"',
+        '# Hotaru settings, written by the app (format: see src/config/config.h)': '# NovaPlay Connect settings',
+    })
+    replace_many(hotaru / "src/input/gamepad.c", {
+        '"HOTARU_INPUT_DIR"': '"NOVAPLAY_CONNECT_INPUT_DIR"',
+        '"HOTARU_SYS_INPUT_DIR"': '"NOVAPLAY_CONNECT_SYS_INPUT_DIR"',
+        '"Hotaru reads %s"': '"NovaPlay Connect reads %s"',
+    })
+    replace_many(hotaru / "src/net/update.c", {
+        '"hotaru/"': '"novaplay-connect/"',
+        '"HOTARU_UPDATE_LATEST"': '"NOVAPLAY_CONNECT_UPDATE_LATEST"',
+        '"Hotaru %s is out (this is %s)"': '"NovaPlay Connect %s is out (this is %s)"',
+    })
+    replace_many(hotaru / "src/ui/home_settings.c", {
+        '"Hotaru " HOTARU_VERSION': '"NovaPlay Connect " HOTARU_VERSION',
+        '"Logs input, discovery and frame timing to /tmp/hotaru.log"':
+            '"Logs input, discovery and frame timing to /tmp/novaplay-connect.log"',
+        '"Hotaru"': '"NovaPlay Connect"',
+    })
+    replace_many(hotaru / "src/ui/splash.c", {
+        '"HOTARU_SPLASH_MS"': '"NOVAPLAY_CONNECT_SPLASH_MS"',
+        '"Hotaru"': '"NovaPlay Connect"',
+    })
+    main_source = hotaru / "src/main.c"
+    replace_once(main_source, 'if (!getenv("HOTARU_NO_SPLASH")) splash_show();',
+                 '/* NovaPlay Connect opens directly in its own native dashboard. */')
 
     cmake = hotaru / "CMakeLists.txt"
     replace_many(cmake, {
