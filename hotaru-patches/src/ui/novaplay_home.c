@@ -148,18 +148,17 @@ static void activate(void) {
         case NAV_TUTORIAL:
             show_detail("Como conectar seu PlayStation",
                 "1. Ative o Uso remoto no PS4: Configurações > Configurações de conexão do Uso remoto.\n\n"
-                "2. Em Localizar Console, escolha a conexão pela rede local ou entre na sua conta PSN.\n\n"
-                "3. Para parear por PIN, mantenha a tela Link Device aberta no console e informe o código exibido.\n\n"
-                "4. Depois que o console aparecer na tela inicial, selecione Conectar ao PS4. "
-                "Use um controle DualShock 4 pareado à TV para jogar.");
+                "2. Na NovaPlay, abra Localizar Console e entre na sua conta PlayStation Network pelo QR Code.\n\n"
+                "3. A NovaPlay consulta os consoles vinculados à sua conta e os cadastra automaticamente, sem pareamento local por PIN.\n\n"
+                "4. Selecione seu PS4 na tela inicial e escolha Conectar. Use um controle DualShock 4 pareado à TV para jogar.");
             break;
         case NAV_ABOUT:
             show_detail("NovaPlay",
                 "NovaPlay é o cliente Remote Play para sua TV LG webOS.\n\n"
                 "Motor nativo de conexão: libchiaki / chiaki-ng.\n"
                 "Interface: NovaPlay PS4 AutoConnect.\n\n"
-                "O acesso à PSN é feito pelo fluxo oficial de autenticação. O pareamento por PIN continua disponível "
-                "quando o console solicitar registro local.");
+                "O acesso e a descoberta dos consoles são feitos pela conta oficial PlayStation Network, sem exigir arquivo Chiaki "
+                "nem PIN de pareamento local.");
             break;
     }
 }
