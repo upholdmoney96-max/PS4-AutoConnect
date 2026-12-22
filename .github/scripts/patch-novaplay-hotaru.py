@@ -341,7 +341,7 @@ void home_open_settings_panel(int panel) {
         '"Hotaru %s starting': '"NovaPlay Connect %s starting',
     })
     replace_once(hotaru / "src/log.h", '#define LOG_PATH "/tmp/hotaru.log"',
-                 '#define LOG_PATH "/tmp/novaplay-connect.log"')
+                 '#define LOG_PATH "/tmp/novaplay-connect.log"', required=False)
     art_source = hotaru / "src/ui/art.c"
     replace_many(art_source, {
         '"HOTARU_ASSETS_DIR"': '"NOVAPLAY_CONNECT_ASSETS_DIR"',
