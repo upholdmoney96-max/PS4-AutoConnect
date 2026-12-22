@@ -23,7 +23,7 @@ except ImportError as exc:
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
 APP_ID = "com.novaplay.tv"
 APP_TITLE = "NovaPlay"
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.0.2"
 
 
 def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
@@ -68,6 +68,15 @@ def write_icon(root: Path) -> None:
     im.resize((512, 512), Image.Resampling.LANCZOS).save(assets / "largeIcon.png", optimize=True)
 
 
+
+def replace_source_once(root: Path, relative: str, before: str, after: str) -> None:
+    path = root / relative
+    source = path.read_text(encoding="utf-8")
+    if before not in source:
+        raise RuntimeError(f"Source patch target not found in {relative}: {before[:100]!r}")
+    path.write_text(source.replace(before, after, 1), encoding="utf-8")
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: patch-novaplay-hotaru.py <hotaru-checkout>")
@@ -101,8 +110,8 @@ def main() -> None:
         "In rest mode: Start Remote Play wakes it up": "Em repouso: Conectar Agora ativa o console",
         "Not on this network: plays over PSN": "Fora da rede local: conecta pela PSN",
         "Not found on this network": "Não encontrado nesta rede",
-        "Paired with a PIN, also on your PSN account": "Vinculado por PIN e também à sua conta PSN",
-        "Paired with a PIN on this network": "Vinculado nesta rede",
+        "Paired with a PIN, also on your PSN account": "Encontrado na rede e associado à sua conta PSN",
+        "Paired with a PIN on this network": "Vinculado pela rede local",
         "On your PSN account: plays over the internet": "Na sua conta PSN: acesso pela internet",
         "VIA PSN": "PELA PSN",
         "NEW CONSOLE": "LOCALIZAR CONSOLE",
@@ -338,6 +347,125 @@ def main() -> None:
     ]:
         replace_literals(root, relative, mapping)
 
+
+    # A LAN discovery result is only an identity/address, not a Remote Play pairing.
+    # After PSN login, attach the account's PSN device UID to the uniquely matching
+    # locally discovered console. The session then uses PSN credentials (no PIN).
+    replace_source_once(root, "src/app.c",
+        'static bool has_lan(const config_host_t *c) { return c->addr[0] != \'\\0\'; }\n',
+        'static bool has_lan(const config_host_t *c) { return c->addr[0] != \'\\0\'; }\n'
+        'static bool bytes_set(const uint8_t *p, size_t n) {\n'
+        '    for (size_t i = 0; i < n; i++) if (p[i]) return true;\n'
+        '    return false;\n'
+        '}\n'
+        'static bool has_pairing_keys(const config_host_t *c) {\n'
+        '    return bytes_set(c->rp_regist_key, sizeof(c->rp_regist_key)) &&\n'
+        '           bytes_set(c->rp_key, sizeof(c->rp_key));\n'
+        '}\n')
+    replace_source_once(root, "src/app.c",
+        '        h->route = !lan || (psn && psn->prefer_psn) ? ROUTE_PSN : ROUTE_LAN; /* the PIN pairing first */',
+        '        h->route = !lan || (psn && (psn->prefer_psn || !has_pairing_keys(lan)))\n'
+        '                       ? ROUTE_PSN : ROUTE_LAN; /* PSN when discovery has no local pairing keys */')
+
+    replace_source_once(root, "src/app.c",
+        'static void host_states(void) { (void)host_states_changed(); }\n',
+        r'''static void host_states(void) { (void)host_states_changed(); }
+
+''' + r'''/* A PSN entry can be matched to the console already answering discovery. The match is
+ * deliberately conservative: unique exact name first; otherwise only one PS4/PS5 on
+ * each side. This never guesses between multiple consoles of the same generation. */
+static bool discovery_claimed(int found) {
+    for (int e = 0; e < config_host_count(); e++) {
+        const config_host_t *c = config_host(e);
+        bool by_mac = false;
+        if (found_index(c, &by_mac) == found && (has_lan(c) || mac_set(c->server_mac))) return true;
+    }
+    return false;
+}
+
+static bool discovery_copy_mac(const char *hex, uint8_t mac[6]) {
+    unsigned int b[6];
+    if (!hex || strlen(hex) != 12 ||
+        sscanf(hex, "%2x%2x%2x%2x%2x%2x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6)
+        return false;
+    for (int i = 0; i < 6; i++) {
+        if (b[i] > 255) return false;
+        mac[i] = (uint8_t)b[i];
+    }
+    return true;
+}
+
+static bool psn_discovery_merge(void) {
+    bool changed = false;
+    bool assigned[SESSION_FOUND_MAX] = { false };
+    for (int e = 0; e < config_host_count(); e++) {
+        const config_host_t *c = config_host(e);
+        if (!psn_only(c)) continue;
+
+        int exact = -1, exact_count = 0, candidate = -1, candidate_count = 0;
+        for (int j = 0; j < g_disc.n; j++) {
+            const session_found_t *f = &g_disc.list[j];
+            if (assigned[j] || f->ps5 != c->is_ps5 || discovery_claimed(j)) continue;
+            candidate = j;
+            candidate_count++;
+            if (c->nickname[0] && f->name[0] && !strcasecmp(c->nickname, f->name)) {
+                exact = j;
+                exact_count++;
+            }
+        }
+
+        int chosen = exact_count == 1 ? exact : -1;
+        if (exact_count == 0 && candidate_count == 1) {
+            int psn_kind_count = 0;
+            for (int k = 0; k < config_host_count(); k++) {
+                const config_host_t *p = config_host(k);
+                if (psn_only(p) && p->is_ps5 == c->is_ps5) psn_kind_count++;
+            }
+            if (psn_kind_count == 1) chosen = candidate;
+        }
+        if (chosen < 0) continue;
+
+        const session_found_t *f = &g_disc.list[chosen];
+        config_host_t upd = *c;
+        snprintf(upd.addr, sizeof(upd.addr), "%s", f->addr);
+        uint8_t mac[6];
+        if (discovery_copy_mac(f->host_id, mac)) memcpy(upd.server_mac, mac, sizeof(mac));
+        if (config_host_update(e, &upd)) {
+            assigned[chosen] = true;
+            changed = true;
+            log_event(LOG_OK, "HOST", "%s matched to PSN device on the local network (%s)",
+                      upd.nickname[0] ? upd.nickname : "Console", upd.addr);
+        }
+    }
+    return changed;
+}
+''')
+
+    replace_source_once(root, "src/app.c",
+        '    if (follow_moves()) {\n'
+        '        config_save();\n'
+        '        hosts_sync();\n'
+        '        notify(APP_CHANGED_HOSTS);\n'
+        '    }\n'
+        '    if (host_states_changed()) notify(APP_CHANGED_STATE);',
+        '    bool merged = psn_discovery_merge();\n'
+        '    bool moved = follow_moves();\n'
+        '    if (merged || moved) {\n'
+        '        config_save();\n'
+        '        hosts_sync();\n'
+        '        notify(APP_CHANGED_HOSTS);\n'
+        '    }\n'
+        '    if (host_states_changed()) notify(APP_CHANGED_STATE);')
+
+    replace_source_once(root, "src/app.c",
+        '    if (added) {\n'
+        '        config_save();\n'
+        '        int sel_entry =\n',
+        '    bool merged = psn_discovery_merge();\n'
+        '    if (added || merged) {\n'
+        '        config_save();\n'
+        '        int sel_entry =\n')
+
     # Match the Android APK's electric-blue visual identity, not Hotaru's teal PSN palette.
     theme_path = root / "src/ui/theme.h"
     theme = theme_path.read_text(encoding="utf-8")
@@ -439,6 +567,7 @@ def main() -> None:
     assert "NovaPlay" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
     assert "Conectar Agora" in (root / "src/ui/home.c").read_text(encoding="utf-8")
     assert "Minha Conta PSN" in (root / "src/ui/home_settings.c").read_text(encoding="utf-8")
+    assert "psn_discovery_merge" in (root / "src/app.c").read_text(encoding="utf-8")
     assert (root / "LICENSE").is_file() and (root / "THIRD_PARTY_NOTICES.md").is_file()
     print(f"NovaPlay patch applied to Hotaru {HOTARU_SHA}: {APP_ID} {APP_VERSION}")
 
