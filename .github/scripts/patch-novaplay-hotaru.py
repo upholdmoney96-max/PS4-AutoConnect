@@ -91,7 +91,7 @@ def main() -> None:
         "id": "com.novaplay.tv",
         "title": "NovaPlay",
         "appDescription": "Remote Play para PS4 e PS5 na LG webOS",
-        "version": "3.0.1",
+        "version": "3.0.2",
         "vendor": "NovaPlay",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
@@ -283,13 +283,16 @@ void home_open_settings_panel(int panel) {
                  "        const session_psn_device_t *d = &ev->devices[i];\n"
                  "        bool synthetic_ps4 = !d->ps5 && !memcmp(d->uid, (uint8_t[32]){0}, 32) &&\n"
                  "                             !strcmp(d->name, \"PS4 principal\");\n"
+                 "        int local_ps4 = -1, local_ps4_count = 0;\n"
                  "        if (synthetic_ps4) {\n"
-                 "            bool local_ps4 = false;\n"
-                 "            for (int j = 0; j < g_disc.n; j++) if (!g_disc.list[j].ps5) local_ps4 = true;\n"
-                 "            if (local_ps4) continue; /* local PS4 already has its own discovery/pairing flow */\n"
+                 "            for (int j = 0; j < g_disc.n; j++) {\n"
+                 "                if (!g_disc.list[j].ps5) { local_ps4 = j; local_ps4_count++; }\n"
+                 "            }\n"
                  "        }\n"
                  "        char ps4_name[64] = \"PS4 principal\";\n"
-                 "        if (synthetic_ps4) {\n"
+                 "        if (synthetic_ps4 && local_ps4_count == 1 && g_disc.list[local_ps4].name[0]) {\n"
+                 "            snprintf(ps4_name, sizeof(ps4_name), \"%s\", g_disc.list[local_ps4].name);\n"
+                 "        } else if (synthetic_ps4) {\n"
                  "            for (int j = 0; j < config_host_count(); j++) {\n"
                  "                const config_host_t *existing = config_host(j);\n"
                  "                if (existing && !existing->is_ps5 && !existing->via_psn && existing->nickname[0]) {\n"
