@@ -49,7 +49,7 @@ def make_icon(path: Path, side: int) -> None:
     glow = glow.filter(ImageFilter.GaussianBlur(max(2, int(side*.025))))
     im = Image.alpha_composite(im, glow)
     draw = ImageDraw.Draw(im)
-    # N monogram
+    # NC monogram
     font = None
     for candidate in ("/System/Library/Fonts/Supplemental/Arial Bold.ttf",
                       "/Library/Fonts/Arial Bold.ttf",
@@ -60,10 +60,10 @@ def make_icon(path: Path, side: int) -> None:
         except OSError:
             pass
     if font:
-        bbox = draw.textbbox((0, 0), "N", font=font, stroke_width=0)
+        bbox = draw.textbbox((0, 0), "NC", font=font, stroke_width=0)
         x = (side - (bbox[2]-bbox[0])) // 2 - bbox[0]
         y = (side - (bbox[3]-bbox[1])) // 2 - bbox[1] - int(side*.02)
-        draw.text((x, y), "N", font=font, fill=(255, 255, 255, 255))
+        draw.text((x, y), "NC", font=font, fill=(255, 255, 255, 255))
     else:
         draw.line((side*.33, side*.68, side*.33, side*.32), fill="white", width=int(side*.07))
         draw.line((side*.33, side*.32, side*.67, side*.68), fill="white", width=int(side*.07))
@@ -84,15 +84,15 @@ def main() -> None:
     shutil.copy2(patch_ui / "novaplay_home.c", hotaru / "src/ui/novaplay_home.c")
     shutil.copy2(patch_ui / "novaplay_home.h", hotaru / "src/ui/novaplay_home.h")
 
-    # Distinct application identity: never overwrite the earlier PulsePlay/NovaPlay app.
+    # Distinct application identity: install NovaPlay Connect beside the earlier NovaPlay app.
     appinfo_path = hotaru / "appinfo.json"
     appinfo = json.loads(appinfo_path.read_text(encoding="utf-8"))
     appinfo.update({
-        "id": "com.novaplay.tv",
-        "title": "NovaPlay",
-        "appDescription": "Remote Play para PS4 e PS5 na LG webOS",
-        "version": "3.0.2",
-        "vendor": "NovaPlay",
+        "id": "com.novaplay.connect",
+        "title": "NovaPlay Connect",
+        "appDescription": "NovaPlay Connect - Remote Play PS4 e PS5 pela conta PlayStation",
+        "version": "1.0.0",
+        "vendor": "NovaPlay Connect",
         "iconColor": "#075CE5",
         "requiredPermissions": ["network.http", "network.https"],
     })
@@ -324,7 +324,7 @@ void home_open_settings_panel(int panel) {
 
     # Basic identity artwork is original NovaPlay artwork, not a renamed Hotaru logo.
     # Keep upstream LICENSE and source attribution files intact (AGPL-3.0).
-    print("NovaPlay patch applied: native dashboard, Portuguese labels, independent app ID.")
+    print("NovaPlay Connect patch applied: native dashboard, Portuguese labels, independent app ID.")
     print("PSN-only registration and console discovery are exposed; PIN pairing and Chiaki JSON import are not exposed.")
 
 
