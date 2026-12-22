@@ -312,6 +312,7 @@ void novaplay_home_key(uint32_t key) {
 
 bool novaplay_home_back(void) {
     if (!novaplay_home_active()) return false;
+    if (app_conn_state() == CONN_CONNECTING) { app_disconnect(); return true; }
     if (V.detail_open) {
         if (V.detail) { lv_obj_del(V.detail); V.detail = NULL; }
         V.detail_open = false;
