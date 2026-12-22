@@ -456,8 +456,14 @@ void home_open_settings_panel(int panel) {
         "    g_frame_ms = 1000.0 / (stream->fps > 0 ? stream->fps : 60);",
         "    g_frame_ms = 1000.0 / 60.0;")
     replace_once(session,
-        "    int smooth = config_get()->stream.smooth_ms;",
-        "    int smooth = 0; /* no artificial playout delay: prioritize game response */")
+        """static void video_feed_cb(int tag, uint8_t *data, size_t len, uint32_t pushed_ms, void *user) {
+    (void)tag;
+    (void)user;
+    int smooth = config_get()->stream.smooth_ms;""",
+        """static void video_feed_cb(int tag, uint8_t *data, size_t len, uint32_t pushed_ms, void *user) {
+    (void)tag;
+    (void)user;
+    int smooth = 0; /* no artificial playout delay: prioritize game response */""")
     config = hotaru / "src/config/config.c"
     replace_once(config,
         """    if (s->fps != 30 && s->fps != 60) s->fps = g_defaults.stream.fps;""",
