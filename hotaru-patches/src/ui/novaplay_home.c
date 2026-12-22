@@ -18,7 +18,7 @@ typedef struct {
     lv_obj_t *main_title, *subtitle, *card, *console_art, *console_name, *features;
     lv_obj_t *connect, *connect_label, *status_box, *status_dot, *status_title, *status_text;
     lv_obj_t *footer, *footer_text, *detail;
-    int focus;
+    int focus, console_art_kind;
     bool active, detail_open;
     lv_timer_t *timer;
 } novaplay_view_t;
@@ -67,12 +67,16 @@ static void console_refresh(void) {
     const app_host_t *host = app_host(app_selected());
     if (host) {
         lv_label_set_text(V.console_name, host->name);
-        art_id_t id = art_console(host->ps5);
-        lv_obj_t *img = art_create(V.card, id, 390);
-        if (img) {
-            lv_obj_set_pos(img, 50, 55);
-            if (V.console_art) lv_obj_del(V.console_art);
-            V.console_art = img;
+        int art_kind = host->ps5 ? 1 : 0;
+        if (V.console_art_kind != art_kind) {
+            art_id_t id = art_console(host->ps5);
+            lv_obj_t *img = art_create(V.card, id, 390);
+            if (img) {
+                lv_obj_set_pos(img, 50, 55);
+                if (V.console_art) lv_obj_del(V.console_art);
+                V.console_art = img;
+                V.console_art_kind = art_kind;
+            }
         }
         char line[192];
         const char *state = host->state == HOST_READY ? "Console encontrado na rede"
@@ -90,6 +94,7 @@ static void console_refresh(void) {
     } else {
         lv_label_set_text(V.console_name, "Nenhum console cadastrado");
         if (V.console_art) { lv_obj_del(V.console_art); V.console_art = NULL; }
+        V.console_art_kind = -1;
         lv_label_set_text(V.status_title, app_found_count() ? "Console detectado na rede" : "Aguardando localizar seu PS4");
         lv_label_set_text(V.status_text, app_found_count() ? "Abra Localizar Console para adicionar o dispositivo"
                                                            : "Use Localizar Console ou importe seu arquivo Chiaki");
@@ -172,6 +177,7 @@ static void timer_refresh(lv_timer_t *timer) {
 void novaplay_home_create(lv_obj_t *parent) {
     memset(&V, 0, sizeof(V));
     V.focus = NAV_HOME;
+    V.console_art_kind = -1;
     V.active = true;
     V.root = lv_obj_create(parent);
     lv_obj_remove_style_all(V.root);
@@ -199,7 +205,7 @@ void novaplay_home_create(lv_obj_t *parent) {
         LV_SYMBOL_SEARCH "   Localizar Console",
         LV_SYMBOL_WIFI "   Minha Conta PSN",
         LV_SYMBOL_SETTINGS "   Configurações",
-        LV_SYMBOL_BOOKMARK "   Tutorial",
+        "?   Tutorial",
         LV_SYMBOL_INFO "   Sobre"
     };
     for (int i = 0; i < NAV_COUNT; i++) {
@@ -305,19 +311,3 @@ bool novaplay_home_back(void) {
     return true;
 }
 
-/* Opens one of Hotaru's native settings panels underneath NovaPlay's dashboard. */
-void home_open_settings_panel(int panel) {
-    if (panel < 0 || panel >= SET__N) return;
-    novaplay_home_show(false);
-    g.focus[HOME_SETTINGS] = panel;
-    section_set(HOME_SETTINGS, true);
-    g.zone = HOME_PANEL;
-    g.item = home_settings_first_row(panel);
-    if (g.item < 0) {
-        g.zone = HOME_ROW;
-        g.item = 0;
-    } else {
-        home_settings_focus(panel, g.item);
-    }
-    paint();
-}
