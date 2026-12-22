@@ -15,7 +15,8 @@ permissions:
 # Keep an active native build alive when another commit is pushed.
 # GitHub's default concurrency cancellation was interrupting the long ARM toolchain build.
 concurrency:
-  group: novaplay-hotaru-${{ github.ref }}
+  # Each build gets its own group; pending builds must not replace one another.
+  group: novaplay-hotaru-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
