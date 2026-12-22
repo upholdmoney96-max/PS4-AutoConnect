@@ -39,7 +39,6 @@ def make_icon(path: Path, side: int) -> None:
     im = Image.new("RGBA", (side, side), (2, 8, 22, 255))
     draw = ImageDraw.Draw(im)
     pad = int(side * 0.06)
-    # layered blue panel and neon edge
     draw.rounded_rectangle((pad, pad, side-pad, side-pad), radius=int(side*.2),
                            fill=(5, 37, 105, 255), outline=(0, 143, 255, 255),
                            width=max(2, int(side*.018)))
@@ -50,27 +49,30 @@ def make_icon(path: Path, side: int) -> None:
     glow = glow.filter(ImageFilter.GaussianBlur(max(2, int(side*.025))))
     im = Image.alpha_composite(im, glow)
     draw = ImageDraw.Draw(im)
-    # PS4 monogram
-    font = None
-    for candidate in ("/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-                      "/Library/Fonts/Arial Bold.ttf",
-                      "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
-        try:
-            font = ImageFont.truetype(candidate, int(side*.30))
-            break
-        except OSError:
-            pass
-    if font:
-        bbox = draw.textbbox((0, 0), "PS4", font=font, stroke_width=0)
-        x = (side - (bbox[2]-bbox[0])) // 2 - bbox[0]
-        y = (side - (bbox[3]-bbox[1])) // 2 - bbox[1] - int(side*.02)
-        draw.text((x, y), "PS4", font=font, fill=(255, 255, 255, 255))
-    else:
-        draw.line((side*.33, side*.68, side*.33, side*.32), fill="white", width=int(side*.07))
-        draw.line((side*.33, side*.32, side*.67, side*.68), fill="white", width=int(side*.07))
-        draw.line((side*.67, side*.68, side*.67, side*.32), fill="white", width=int(side*.07))
-    im.save(path)
 
+    # PlayStation-inspired PS monogram: upright P with the flowing S beneath it.
+    scale = side / 512.0
+    def pt(x, y):
+        return (int(x * scale), int(y * scale))
+    white = (255, 255, 255, 255)
+    width = max(5, int(side * .105))
+    # P stem and bowl.
+    draw.line([pt(190, 132), pt(190, 345)], fill=white, width=width)
+    draw.line([pt(190, 132), pt(275, 132), pt(315, 151), pt(331, 183),
+               pt(326, 215), pt(302, 237), pt(267, 247), pt(190, 247)],
+              fill=white, width=width, joint="curve")
+    # Flowing S ribbon, rendered as a smooth polyline.
+    s_curve = [
+        pt(325, 270), pt(292, 259), pt(255, 260), pt(218, 274),
+        pt(185, 296), pt(162, 320), pt(158, 344), pt(177, 359),
+        pt(211, 361), pt(250, 350), pt(290, 333), pt(329, 318),
+        pt(354, 318), pt(365, 331), pt(357, 345), pt(333, 357)
+    ]
+    draw.line(s_curve, fill=white, width=max(4, int(side * .075)), joint="curve")
+    # Small baseline accent completes the familiar PS mark silhouette.
+    draw.line([pt(145, 379), pt(350, 379)], fill=(255, 255, 255, 225),
+              width=max(3, int(side * .018)))
+    im.save(path)
 
 def main() -> None:
     if len(sys.argv) != 3:
