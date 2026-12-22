@@ -122,3 +122,5 @@ jobs:
 # Rebuild after updating the PlayStation symbol app icon.
 
 # Rebuild refined PlayStation monogram icon.
+
+# Rebuild with Pillow-only PlayStation icon renderer.
