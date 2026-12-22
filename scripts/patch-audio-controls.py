@@ -203,7 +203,7 @@ static void refresh_audio(void);
 static void build_audio(void) {
     audio_settings_t *a = &config_get()->audio;
     row_seg(add_row(SET_AUDIO, "Sound profile", "Choose the tone for your game"),
-            g_audio_profile_opts, 5, audio_profile_index(a), 190);
+            g_audio_profile_opts, 5, audio_profile_index(a), 150);
     prow_t *bass = add_row(SET_AUDIO, "Bass", "Low frequencies");
     bass->kind = ROW_METER;
     ctl_meter_create(&bass->meter, bass->row, 190, -6, 6, a->bass_db, "%+d dB");
