@@ -34,7 +34,7 @@ def main() -> None:
 
     replace_once(root, "src/config/config.c",
         ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false },",
-        ".stream = { .codec = CODEC_H264, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 20000, .hdr = false },")
+        ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 20000, .hdr = false },")
     replace_once(root, "src/config/config.c",
         ".input = { .rumble = true, .touchpad = true }, .session = { .sleep_on_disconnect = false }",
         ".input = { .rumble = true, .touchpad = true }, .audio = { .bass_db = 0, .treble_db = 0, .volume_pct = 100 }, .session = { .sleep_on_disconnect = false }")
