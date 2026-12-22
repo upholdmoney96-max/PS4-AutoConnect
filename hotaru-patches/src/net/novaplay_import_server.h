@@ -8,6 +8,7 @@
 bool novaplay_import_server_start(void);
 void novaplay_import_server_stop(void);
 bool novaplay_import_server_take(char *path, size_t path_size);
+bool novaplay_import_server_running(void);
 const char *novaplay_import_server_token(void);
 
 #endif
