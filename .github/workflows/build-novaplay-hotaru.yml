@@ -120,3 +120,5 @@ jobs:
           retention-days: 14
 
 # Rebuild after updating the PlayStation symbol app icon.
+
+# Rebuild refined PlayStation monogram icon.
