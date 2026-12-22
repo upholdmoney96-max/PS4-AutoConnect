@@ -248,7 +248,7 @@ void home_open_settings_panel(int panel) {
     cmake = hotaru / "CMakeLists.txt"
     replace_many(cmake, {
         "project(hotaru VERSION": "project(novaplay-connect VERSION",
-        "add_executable(hotaru \${HOTARU_SOURCES})": "add_executable(novaplay-connect \${HOTARU_SOURCES})",
+        "add_executable(hotaru ${HOTARU_SOURCES})": "add_executable(novaplay-connect \${HOTARU_SOURCES})",
         "target_compile_options(hotaru PRIVATE": "target_compile_options(novaplay-connect PRIVATE",
         "target_compile_definitions(hotaru PRIVATE": "target_compile_definitions(novaplay-connect PRIVATE",
         "target_include_directories(hotaru SYSTEM PRIVATE": "target_include_directories(novaplay-connect SYSTEM PRIVATE",
