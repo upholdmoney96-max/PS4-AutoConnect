@@ -310,6 +310,7 @@ void home_open_settings_panel(int panel) {
     replace_once(app_source,
                  "        h->route = !lan || (psn && psn->prefer_psn) ? ROUTE_PSN : ROUTE_LAN; /* the PIN pairing first */",
                  "        if (!psn) { g_host_count--; continue; } /* no PSN route: do not expose a local PIN-only host */\n"
+                 "        g_routes[k].lan = -1; /* discard any old local route: PSN is the only transport */\n"
                  "        h->addr = \"via PSN\";\n"
                  "        h->firmware = \"\";\n"
                  "        h->running = \"\";\n"
