@@ -418,6 +418,60 @@ void home_open_settings_panel(int panel) {
         '#define UPDATE_REPO "upholdmoney96-max/PS4-AutoConnect"',
     })
 
+    # Port the Android APK's PS4 primary-console PSN fallback into the native C backend.
+    # The PS4 list endpoint may be empty even when the signed-in account has a primary PS4.
+    session = hotaru / "src/chiaki/session_real.c"
+    replace_once(session, "    bool failed = false;\n",
+                 "    bool failed = false;\n    bool any_list_succeeded = false;\n")
+    replace_once(session, "        for (size_t i = 0; i < count && n < SESSION_PSN_DEVICES_MAX; i++) {",
+                 "        any_list_succeeded = true;\n"
+                 "        for (size_t i = 0; i < count && n < SESSION_PSN_DEVICES_MAX; i++) {")
+    replace_once(session, "    free(job);\n    ev.device_count = n;",
+                 "    bool have_ps4 = false;\n"
+                 "    for (int i = 0; i < n; i++) if (!ev.devices[i].ps5) have_ps4 = true;\n"
+                 "    if (any_list_succeeded && !have_ps4 && n < SESSION_PSN_DEVICES_MAX) {\n"
+                 "        snprintf(ev.devices[n].name, sizeof(ev.devices[n].name), \\"PS4 principal\\");\n"
+                 "        memset(ev.devices[n].uid, 0, sizeof(ev.devices[n].uid));\n"
+                 "        ev.devices[n].ps5 = false;\n"
+                 "        n++;\n"
+                 "        log_msg(\\"psn: using the Android-compatible PS4 primary-console route\\");\n"
+                 "    }\n"
+                 "    free(job);\n    ev.device_count = n;")
+
+    app_source = hotaru / "src/app.c"
+    replace_once(app_source,
+                 "static bool has_lan(const config_host_t *c) { return c->addr[0] != '\\0'; }\n"
+                 "static bool has_psn(const config_host_t *c) { return c->via_psn && (uid_set(c->psn_uid) || !c->addr[0]); }\n",
+                 "static bool has_lan(const config_host_t *c) { return c->addr[0] != '\\0' && strcmp(c->addr, \\"psn:primary-ps4\\") != 0; }\n"
+                 "static bool has_psn(const config_host_t *c) { return c->via_psn && (uid_set(c->psn_uid) || !has_lan(c)); }\n")
+    replace_once(app_source,
+                 "        const session_psn_device_t *d = &ev->devices[i];\n        config_host_t h;",
+                 "        const session_psn_device_t *d = &ev->devices[i];\n"
+                 "        bool synthetic_ps4 = !d->ps5 && !memcmp(d->uid, (uint8_t[32]){0}, 32) &&\n"
+                 "                             !strcmp(d->name, \\"PS4 principal\\");\n"
+                 "        if (synthetic_ps4) {\n"
+                 "            bool local_ps4 = false;\n"
+                 "            for (int j = 0; j < g_disc.n; j++) if (!g_disc.list[j].ps5) local_ps4 = true;\n"
+                 "            if (local_ps4) continue; /* local PS4 already has its own discovery/pairing flow */\n"
+                 "        }\n"
+                 "        char ps4_name[64] = \\"PS4 principal\\";\n"
+                 "        if (synthetic_ps4) {\n"
+                 "            for (int j = 0; j < config_host_count(); j++) {\n"
+                 "                const config_host_t *existing = config_host(j);\n"
+                 "                if (existing && !existing->is_ps5 && !existing->via_psn && existing->nickname[0]) {\n"
+                 "                    snprintf(ps4_name, sizeof(ps4_name), \\"%s\\", existing->nickname);\n"
+                 "                    break;\n"
+                 "                }\n"
+                 "            }\n"
+                 "        }\n"
+                 "        config_host_t h;")
+    replace_once(app_source,
+                 "        snprintf(h.nickname, sizeof(h.nickname), \\"%s\\", d->name);\n"
+                 "        h.is_ps5 = d->ps5;",
+                 "        snprintf(h.nickname, sizeof(h.nickname), \\"%s\\", synthetic_ps4 ? ps4_name : d->name);\n"
+                 "        if (synthetic_ps4) snprintf(h.addr, sizeof(h.addr), \\"psn:primary-ps4\\");\n"
+                 "        h.is_ps5 = d->ps5;")
+
     # Basic identity artwork is original NovaPlay artwork, not a renamed Hotaru logo.
     # Keep upstream LICENSE and source attribution files intact (AGPL-3.0).
     print("NovaPlay patch applied: native dashboard, Portuguese labels, independent app ID.")
