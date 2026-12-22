@@ -205,11 +205,11 @@ void novaplay_home_create(lv_obj_t *parent) {
 
     static const char *const nav_labels[NAV_COUNT] = {
         LV_SYMBOL_HOME "   Início",
-        LV_SYMBOL_SEARCH "   Localizar Console",
+        LV_SYMBOL_GPS "   Localizar Console",
         LV_SYMBOL_WIFI "   Minha Conta PSN",
         LV_SYMBOL_SETTINGS "   Configurações",
         "?   Tutorial",
-        LV_SYMBOL_INFO "   Sobre"
+        "i" "   Sobre"
     };
     for (int i = 0; i < NAV_COUNT; i++) {
         V.nav[i] = panel(V.sidebar, 28, 238 + i * 102, 360, 82, 0x0a1734, 18);
