@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Patch the pinned Hotaru native webOS client into NovaPlay, keeping its native streaming core.
+
+This intentionally changes the app's own presentation and Portuguese user-facing copy.
+It does not copy Hotaru's package identity or remove its AGPL/third-party notices.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError as exc:
+    raise SystemExit("Pillow is required to generate NovaPlay's launcher icon") from exc
+
+
+HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
+APP_ID = "com.novaplay.tv"
+APP_TITLE = "NovaPlay"
+APP_VERSION = "3.0.0"
+
+
+def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
+    path = root / relative
+    text = path.read_text(encoding="utf-8")
+    original = text
+    for before, after in mapping.items():
+        text = text.replace('"' + before + '"', '"' + after + '"')
+    if text == original:
+        raise RuntimeError(f"No NovaPlay text patch applied to {relative}; upstream changed?")
+    path.write_text(text, encoding="utf-8")
+
+
+def write_icon(root: Path) -> None:
+    assets = root / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    font_paths = [
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    ]
+    font_path = next((p for p in font_paths if Path(p).exists()), None)
+
+    def font(size: int):
+        return ImageFont.truetype(font_path, size) if font_path else ImageFont.load_default()
+
+    im = Image.new("RGB", (512, 512), (3, 8, 28))
+    pix = im.load()
+    for y in range(512):
+        for x in range(512):
+            glow = max(0.0, 1.0 - (((x - 250) ** 2 + (y - 215) ** 2) ** 0.5) / 500)
+            pix[x, y] = (int(3 + 4 * glow), int(8 + 40 * glow), int(28 + 120 * glow))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((20, 20, 492, 492), radius=112, outline=(0, 160, 255), width=14)
+    d.rounded_rectangle((56, 56, 456, 456), radius=88, outline=(22, 98, 240), width=5)
+    # A distinct N mark; the app identity is not Hotaru's firefly/controller glyph.
+    d.line([(140, 336), (140, 142), (372, 336), (372, 142)],
+           fill=(247, 251, 255), width=42, joint="curve")
+    d.line([(140, 142), (372, 142)], fill=(35, 190, 255), width=10)
+    d.rounded_rectangle((178, 378, 334, 418), radius=20, fill=(0, 110, 255))
+    im.save(assets / "icon.png", optimize=True)
+    im.resize((512, 512), Image.Resampling.LANCZOS).save(assets / "largeIcon.png", optimize=True)
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: patch-novaplay-hotaru.py <hotaru-checkout>")
+    root = Path(sys.argv[1]).resolve()
+    required = [root / "appinfo.json", root / "CMakeLists.txt", root / "src/app.c",
+                root / "src/ui/home.c", root / "LICENSE", root / "THIRD_PARTY_NOTICES.md"]
+    missing = [str(p) for p in required if not p.is_file()]
+    if missing:
+        raise SystemExit("Not a complete Hotaru checkout: " + ", ".join(missing))
+
+    info_path = root / "appinfo.json"
+    info = json.loads(info_path.read_text(encoding="utf-8"))
+    info.update({
+        "id": APP_ID,
+        "type": "native",
+        "main": "hotaru",
+        "icon": "icon.png",
+        "largeIcon": "largeIcon.png",
+        "title": APP_TITLE,
+        "appDescription": "NovaPlay - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
+        "version": APP_VERSION,
+        "vendor": "NovaPlay",
+        "iconColor": "#006BFF",
+    })
+    info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    home = {
+        "Hotaru %s is available": "NovaPlay %s está disponível",
+        "Ready, playing %s": "Pronto: executando %s",
+        "Ready on this network": "Pronto nesta rede",
+        "In rest mode: Start Remote Play wakes it up": "Em repouso: Conectar Agora ativa o console",
+        "Not on this network: plays over PSN": "Fora da rede local: conecta pela PSN",
+        "Not found on this network": "Não encontrado nesta rede",
+        "Paired with a PIN, also on your PSN account": "Vinculado por PIN e também à sua conta PSN",
+        "Paired with a PIN on this network": "Vinculado nesta rede",
+        "On your PSN account: plays over the internet": "Na sua conta PSN: acesso pela internet",
+        "VIA PSN": "PELA PSN",
+        "NEW CONSOLE": "LOCALIZAR CONSOLE",
+        "Add a console": "Localizar Console",
+        "Pair a PS5 or PS4 with its PIN, or sign in to PSN": "Encontre seu console na rede ou entre na sua Conta PSN",
+        "Start Remote Play": "Conectar Agora",
+        "Stream quality": "Qualidade da transmissão",
+        "Smooth playback": "Suavização",
+        "Controller": "Controle",
+        "Settings": "Configurações",
+        "Select": "Selecionar",
+        "Back": "Voltar",
+        "Cancel": "Cancelar",
+        "Create": "Criar",
+        "Capture": "Capturar",
+        "Share": "Compartilhar",
+        "Start": "Iniciar",
+        "Plus": "Mais",
+        "Options": "Opções",
+        "The menu during the game": "Menu durante o jogo",
+        "Waking up %s": "Ativando %s",
+        "the console": "o console",
+        "Connecting to %s%s": "Conectando a %s%s",
+        " over PSN": " pela PSN",
+        "It was in rest mode": "O console estava em repouso",
+        "Starting Remote Play": "Iniciando Remote Play",
+        "Reaching the console": "Localizando o console",
+        "Local connection failed, trying over PSN": "Falha na rede local. Tentando pela PSN",
+        "Not on this network, trying over PSN": "Fora da rede local. Tentando pela PSN",
+        "PIN or PSN account": "PIN ou conta PSN",
+        "Local network and PSN": "Rede local e PSN",
+        "Local network": "Rede local",
+        "PIN pairing": "Vinculação por PIN",
+        "Over PSN": "Pela PSN",
+        "Through your PSN account, from anywhere": "Pela sua conta PSN, de qualquer lugar",
+        "Wake up": "Ativar console",
+        "Turn it on from rest mode": "Ligar do modo de repouso",
+        "Forget this console": "Remover console",
+        "Removes its pairing from this TV": "Remove o vínculo desta TV",
+        "   Wake-up sent": "   Comando de ativação enviado",
+        "Forget %s?": "Remover %s?",
+        "Its PIN pairing and its PSN entry leave this TV. Add it again to play it here.": "O vínculo por PIN e o registro PSN serão removidos desta TV.",
+        "Its pairing keys leave this TV. Pair it again with its PIN to play it here.": "As chaves de vínculo serão removidas. Faça o vínculo novamente para jogar nesta TV.",
+        "It leaves Home. Settings > PSN account > Refresh consoles brings it back.": "Ele sai da tela inicial. Use Minha Conta PSN > Atualizar consoles para adicioná-lo novamente.",
+        "Forget": "Remover",
+        "No controller": "Nenhum controle",
+        "Console": "Console",
+    }
+    settings = {
+        "Stream": "Transmissão",
+        "Controller": "Controle",
+        "PSN account": "Minha Conta PSN",
+        "Log": "Registros",
+        "About": "Sobre o app",
+        "Data saver": "Economia de dados",
+        "Balanced": "Equilibrado",
+        "High quality": "Alta qualidade",
+        "Custom": "Personalizado",
+        "Preset": "Perfil",
+        "Picture and bandwidth in one choice": "Imagem e banda em um só perfil",
+        "Quality": "Qualidade",
+        "Resolution and frame rate together": "Resolução e taxa de quadros",
+        "Codec": "Codec",
+        "H.264 only: this TV's media API has no H.265 or HDR": "Somente H.264: esta TV não oferece H.265 ou HDR",
+        "Bitrate": "Taxa de bits",
+        "Lower it if the picture stutters": "Reduza se a imagem apresentar travamentos",
+        "Smooth playback": "Suavização",
+        "Hides Wi-Fi stalls, adds this much delay": "Reduz travamentos do Wi-Fi com pequeno atraso",
+        "WHAT THE CONSOLE SENDS": "QUALIDADE ENVIADA PELO CONSOLE",
+        "BANDWIDTH": "LARGURA DE BANDA",
+        "Rumble": "Vibração",
+        "Vibrate with in-game feedback": "Vibra com as ações do jogo",
+        "Touchpad": "Touchpad",
+        "Send touches to the console": "Envia os toques ao console",
+        "CONTROLLER": "CONTROLE",
+        "signed in": "conectado",
+        "not signed in": "não conectado",
+        "Not signed in": "Não conectado",
+        "Sign in to find your consoles": "Entre na PSN para localizar seus consoles",
+        "Signed in on this TV": "Conectado nesta TV",
+        "Account ID only: not signed in": "Somente ID da conta: sem login",
+        "and %d more": "e mais %d",
+        "PLAYSTATION NETWORK": "PLAYSTATION NETWORK",
+        "CONSOLES ON THIS ACCOUNT": "CONSOLES NESTA CONTA",
+        "Add a PSN account": "Conectar Conta PSN",
+        "Sign in on your phone; it sits next to the others": "Entre pelo celular para adicionar sua conta",
+        "Hotaru ": "NovaPlay ",
+        "Remote Play": "Remote Play",
+        "libchiaki: real sessions and registration": "Sessões reais e registro nativo",
+        "Simulated sessions (libchiaki not linked)": "Sessão simulada: motor nativo não vinculado",
+        "Network": "Rede",
+        "Built with": "Tecnologia",
+        "Diagnostics": "Diagnóstico",
+        "ABOUT": "SOBRE O APP",
+        "Hotaru": "NovaPlay",
+        "Open source (AGPL-3.0), built on chiaki-ng. ": "Código aberto (AGPL-3.0), baseado em libchiaki. ",
+        "Source: ": "Código-fonte: ",
+        "Video settings apply the next time you connect.": "As opções de vídeo valem na próxima conexão.",
+        "Changes restart the stream when you close the menu.": "As alterações reiniciam a transmissão ao fechar o menu.",
+        "Select + Start opens the menu while you play": "Select + Start abre o menu durante o jogo",
+        "Create + Options opens the menu while you play": "Create + Opções abre o menu durante o jogo",
+        "Capture + Plus opens the menu while you play": "Capture + Mais abre o menu durante o jogo",
+        "Share + Options opens the menu while you play": "Share + Opções abre o menu durante o jogo",
+        "Connected": "Conectado",
+        "Offline: turn it on again": "Offline: ligue o controle novamente",
+        "Not found: pair it with the TV": "Não encontrado: vincule à TV",
+        "This controller cannot rumble on this TV": "Este controle não oferece vibração nesta TV",
+        "Its touches do not reach the console on this TV": "Os toques do touchpad não chegam ao console nesta TV",
+        "Version %s is available at ": "Versão %s disponível em ",
+        "PlayStation Remote Play for LG webOS TVs": "Remote Play para TVs LG webOS",
+        "No network": "Sem rede",
+        "Disconnect before signing out": "Desconecte antes de sair da conta",
+        "Sign out of %s?": "Sair de %s?",
+        "The consoles found through %s leave Home. Consoles paired with a PIN keep their keys.": "Os consoles encontrados por %s serão removidos da tela inicial. Vínculos por PIN serão mantidos.",
+        "Sign out": "Sair",
+        "Refresh consoles": "Atualizar consoles",
+        "Lists this account's consoles again": "Procura novamente os consoles desta conta",
+        "Keeps the consoles paired with a PIN": "Mantém os consoles vinculados por PIN",
+        "Sign in again": "Entrar novamente",
+        "Sign in on your phone to use this account": "Entre pelo celular para usar esta conta",
+        "Versions, network, diagnostics": "Versão, rede e diagnósticos",
+    }
+    register = {
+        "Add a console": "Localizar console",
+        "how": "Como",
+        "Sign in": "Entrar",
+        "Consoles": "Consoles",
+        "How": "Como",
+        "Console": "Console",
+        "Account": "Conta",
+        "Address": "Endereço",
+        "Pairing": "Vinculação",
+        "Ready": "Pronto",
+        "SETTINGS  >  SYSTEM  >  REMOTE PLAY": "CONFIGURAÇÕES  >  SISTEMA  >  USO REMOTO",
+        "Link Device": "Vincular dispositivo",
+        "On your console: the PIN this TV asks for": "No console: o PIN solicitado por esta TV",
+        "Pick how this TV reaches it. Add it both ways and it stays one console, with the local network tried first.": "Escolha como a TV se conecta. A rede local é priorizada e a PSN fica disponível para acesso remoto.",
+        "LOCAL NETWORK": "REDE LOCAL",
+        "With the console's PIN": "Com o PIN do console",
+        "On this network. The quickest way in, and it can wake the console up.": "Na rede local. É o caminho mais rápido e permite ativar o console.",
+        "ANYWHERE": "PELA INTERNET",
+        "With your PSN account": "Com sua Conta PSN",
+        "Sign in on your phone. Works from anywhere and finds every console on it.": "Entre pelo celular. Acesse de qualquer lugar e localize os consoles da conta.",
+        "Which console is it?": "Qual é o console?",
+        "Pick the one you are pairing.": "Escolha o console que deseja vincular.",
+        "PlayStation 4": "PlayStation 4",
+        "PlayStation 5": "PlayStation 5",
+        "Your PSN account": "Sua Conta PSN",
+        "PAIR AS": "VINCULAR COMO",
+        "SIGN IN": "ENTRAR",
+        "Add a PSN account": "Adicionar Conta PSN",
+        "TYPE": "DIGITAR",
+        "Type the account ID": "Digitar o ID da conta",
+        "12 characters of base64, from another Remote Play app.": "ID de 12 caracteres em Base64, obtido em outro app Remote Play.",
+        "Account ID": "ID da conta",
+        "Next": "Avançar",
+        "Found %s on this network, so its address is filled in. Another console? ": "Encontramos %s na rede e preenchemos o endereço. Outro console? ",
+        "Type its address: Settings > Network > Connection status.": "Digite o endereço em Configurações > Rede > Status da conexão.",
+        "On the console: Settings > Network > Connection status. This TV ": "No console: Configurações > Rede > Status da conexão. Esta TV ",
+        "is on %s, so the start is filled in.": "está em %s, por isso o endereço inicial foi preenchido.",
+        "On the console: Settings > Network > Connection status.": "No console: Configurações > Rede > Status da conexão.",
+        "Where is it on your network?": "Onde está o console na rede?",
+        "The pad types it, so do the remote's number keys": "Use o controle ou as teclas numéricas do controle remoto",
+        "Enter the PIN it shows": "Digite o PIN exibido no console",
+        "On the console: Settings > System > Remote Play > Link Device. The PIN stays valid for 5 minutes.": "No console: Configurações > Sistema > Uso remoto > Vincular dispositivo. O PIN vale por 5 minutos.",
+        "Pair": "Vincular",
+        "Keep the Link Device screen open on the console. This takes a few seconds.": "Mantenha a tela Vincular dispositivo aberta no console. Isso leva alguns segundos.",
+        "Signing in": "Entrando",
+        "It is on Home now, next to your other consoles. Remote Play can start right away.": "O console já aparece na tela inicial e está pronto para o Remote Play.",
+        "Start Remote Play": "Conectar Agora",
+        "Back to Home": "Voltar ao início",
+        "Your console": "Seu console",
+        "Sign in to PlayStation Network": "Entrar na PlayStation Network",
+        "Only the teal part is the code: after code=, before &cid=. Type it below.": "Copie somente o código exibido após code= e antes de &cid= e digite abaixo.",
+        "Sign in with your phone": "Entrar pelo celular",
+        "Scan the code with your phone's camera": "Leia o QR Code com a câmera do celular",
+        "The last page stays blank. Copy the code from its address bar": "A última página fica em branco. Copie o código da barra de endereço.",
+        "Code": "Código",
+        "Link": "Vincular",
+        "Scan with your phone's camera": "Leia com a câmera do celular",
+        "Done": "Concluído",
+        "Also paired with its PIN: one console, both routes": "Também vinculado por PIN: um console, duas rotas",
+        "Plays over PSN, from anywhere": "Jogue pela PSN de qualquer lugar",
+        "%d console%s on your account": "%d console%s na sua conta",
+        "No consoles on your account": "Nenhum console nesta conta",
+        "They are on Home now.": "Os consoles já estão na tela inicial.",
+        "Turn on Remote Play on the console, then try again.": "Ative o Uso remoto no console e tente novamente.",
+        "Pairing with your %s": "Vinculando com seu %s",
+        "Getting your PSN account and the consoles on it.": "Obtendo sua conta PSN e os consoles vinculados.",
+        "The account list is full: sign one out in Settings first": "A lista de contas está cheia. Saia de uma conta nas Configurações.",
+        "That is not an account ID: it is 12 characters of base64, like ": "ID inválido: use 12 caracteres em Base64, como ",
+        "ADD A CONSOLE": "LOCALIZAR CONSOLE",
+        "ADD A PSN ACCOUNT": "CONECTAR CONTA PSN",
+        "Add a console: PIN or PSN account": "Localizar console: PIN ou Conta PSN",
+    }
+    stream = {
+        "Back to the game": "Voltar ao jogo",
+        "Off": "Desativado",
+        "Rumble %s": "Vibração %s",
+        "off": "desativada",
+        "End and sleep": "Encerrar e colocar em repouso",
+        "End the session": "Encerrar sessão",
+        "H.265 HDR": "H.265 HDR",
+        "Over PSN": "Pela PSN",
+        "Local network": "Rede local",
+        "Move": "Mover",
+        "Change": "Alterar",
+        "Resume": "Continuar",
+        "Disconnect": "Desconectar",
+        "Streaming": "Transmitindo",
+        "   The stream restarts with the new quality when the menu closes": "   A transmissão reinicia com a nova qualidade ao fechar o menu",
+        "Smooth playback applies right away": "A suavização é aplicada imediatamente",
+        "Stream quality": "Qualidade da transmissão",
+        "Smooth playback": "Suavização",
+        "Controller": "Controle",
+    }
+    dialog = {
+        "Cancel": "Cancelar",
+    }
+    splash = {
+        "Hotaru": "NovaPlay",
+        "PlayStation Remote Play": "Remote Play para PS4 e PS5",
+        "Starting up": "Iniciando",
+    }
+
+    for relative, mapping in [
+        ("src/ui/home.c", home),
+        ("src/ui/home_settings.c", settings),
+        ("src/ui/register.c", register),
+        ("src/ui/stream_menu.c", stream),
+        ("src/ui/dialog.c", dialog),
+        ("src/ui/splash.c", splash),
+    ]:
+        replace_literals(root, relative, mapping)
+
+    # Match the Android APK's electric-blue visual identity, not Hotaru's teal PSN palette.
+    theme_path = root / "src/ui/theme.h"
+    theme = theme_path.read_text(encoding="utf-8")
+    palette = {
+        "0x0f1f40": "0x071a42",
+        "0x04060b": "0x020617",
+        "0x080d17": "0x06122c",
+        "0x222e4b": "0x102b5c",
+        "0x2a3756": "0x17417e",
+        "0x0070d1": "0x006bff",
+        "0x3592ff": "0x27b9ff",
+        "0x004496": "0x003d9c",
+        "0x2bd2c4": "0x087de0",
+        "0x0b6f9c": "0x064caa",
+        "0x5fe0d2": "0x51bfff",
+        "0x1d57b8": "0x064caa",
+        "0x0e6b78": "0x142c70",
+        "0x24324f": "0x15284e",
+    }
+    for before, after in palette.items():
+        theme = theme.replace(before, after)
+    theme_path.write_text(theme, encoding="utf-8")
+
+    # Replace the original firefly/controller mark with NovaPlay's N glyph.
+    logo_path = root / "src/ui/logo.c"
+    logo = logo_path.read_text(encoding="utf-8")
+    start = logo.index("static void draw_glyph(")
+    brace = logo.index("{", start)
+    depth = 0
+    end = None
+    for pos in range(brace, len(logo)):
+        if logo[pos] == "{":
+            depth += 1
+        elif logo[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                end = pos + 1
+                break
+    if end is None:
+        raise RuntimeError("Could not locate logo glyph function")
+    replacement = r'''static void draw_glyph(lv_obj_t *cv, lv_coord_t size) {
+    float k = (float)size / 512.0f;
+#define S(v) ((lv_coord_t)((v) * k + 0.5f))
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = lv_color_white();
+    line.width = S(42);
+    if (line.width < 2) line.width = 2;
+    line.round_start = 1;
+    line.round_end = 1;
+    line.opa = LV_OPA_COVER;
+    lv_point_t n_mark[] = {
+        { S(134), S(368) }, { S(134), S(144) },
+        { S(378), S(368) }, { S(378), S(144) }
+    };
+    lv_canvas_draw_line(cv, n_mark, 2, &line);
+    lv_canvas_draw_line(cv, n_mark + 1, 3, &line);
+#undef S
+}'''
+    logo = logo[:start] + replacement + logo[end:]
+    logo_path.write_text(logo, encoding="utf-8")
+
+    # Give NovaPlay its own persistent settings/log namespace and source link.
+    config_path = root / "src/config/config.c"
+    config = config_path.read_text(encoding="utf-8")
+    config = config.replace('"hotaru.conf"', '"novaplay.conf"')
+    config = config.replace('"/tmp/hotaru"', '"/tmp/novaplay"')
+    config = config.replace('"HOTARU_CONFIG_DIR"', '"NOVAPLAY_CONFIG_DIR"')
+    config_path.write_text(config, encoding="utf-8")
+
+    log_path = root / "src/log.c"
+    if log_path.exists():
+        log_text = log_path.read_text(encoding="utf-8").replace("/tmp/hotaru.log", "/tmp/novaplay.log")
+        log_path.write_text(log_text, encoding="utf-8")
+
+    splash_path = root / "src/ui/splash.c"
+    splash_text = splash_path.read_text(encoding="utf-8").replace("HOTARU_SPLASH_MS", "NOVAPLAY_SPLASH_MS")
+    splash_path.write_text(splash_text, encoding="utf-8")
+
+    app_path = root / "src/app.c"
+    app_text = app_path.read_text(encoding="utf-8").replace(
+        '"This TV cannot play video"', '"Esta TV não consegue reproduzir vídeo"'
+    )
+    app_path.write_text(app_text, encoding="utf-8")
+
+    internal = root / "src/ui/home_internal.h"
+    if internal.exists():
+        data = internal.read_text(encoding="utf-8")
+        data = re.sub(r'#define HOME_SOURCE_URL\s+"[^"]+"',
+                      '#define HOME_SOURCE_URL "https://github.com/upholdmoney96-max/PS4-AutoConnect"',
+                      data)
+        internal.write_text(data, encoding="utf-8")
+
+    write_icon(root)
+
+    # Assert the actual package identity and the key branded strings before CI builds.
+    final_info = json.loads(info_path.read_text(encoding="utf-8"))
+    assert final_info["id"] == APP_ID and final_info["title"] == APP_TITLE
+    assert "NovaPlay" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
+    assert "Conectar Agora" in (root / "src/ui/home.c").read_text(encoding="utf-8")
+    assert "Minha Conta PSN" in (root / "src/ui/home_settings.c").read_text(encoding="utf-8")
+    assert (root / "LICENSE").is_file() and (root / "THIRD_PARTY_NOTICES.md").is_file()
+    print(f"NovaPlay patch applied to Hotaru {HOTARU_SHA}: {APP_ID} {APP_VERSION}")
+
+
+if __name__ == "__main__":
+    main()
