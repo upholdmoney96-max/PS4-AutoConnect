@@ -6,12 +6,14 @@
 #include <string.h>
 
 #include "../app.h"
+#include "../net/novaplay_import_server.h"
 #include "art.h"
 #include "home_internal.h"
 #include "register.h"
+#include "qr.h"
 #include "theme.h"
 
-enum { NAV_HOME, NAV_FIND, NAV_PSN, NAV_SETTINGS, NAV_TUTORIAL, NAV_ABOUT, NAV_COUNT };
+enum { NAV_HOME, NAV_FIND, NAV_IMPORT, NAV_PSN, NAV_SETTINGS, NAV_TUTORIAL, NAV_ABOUT, NAV_COUNT };
 
 typedef struct {
     lv_obj_t *root, *sidebar, *brand, *brand_sub, *nav[NAV_COUNT];
@@ -127,6 +129,41 @@ static void show_detail(const char *title, const char *body) {
     V.detail_open = true;
 }
 
+static void show_import(void) {
+    if (V.detail) { lv_obj_del(V.detail); V.detail = NULL; }
+    V.detail = panel(V.root, 455, 160, 1390, 790, 0x07142e, 28);
+    lv_obj_set_style_border_color(V.detail, lv_color_hex(0x0e83ff), 0);
+    lv_obj_set_style_border_width(V.detail, 2, 0);
+    label(V.detail, 58, 48, 1260, "Importar Chiaki Settings", FONT_HERO, 0xf3f7ff);
+    char ifname[32] = "", ip[64] = "", url[192] = "";
+    bool network = app_local_ip(ifname, sizeof(ifname), ip, sizeof(ip));
+    bool server = novaplay_import_server_running();
+    if (network && server) {
+        snprintf(url, sizeof(url), "http://%s:8765/%s", ip, novaplay_import_server_token());
+        lv_obj_t *txt = label(V.detail, 60, 160, 770,
+            "1. Conecte o celular à mesma rede Wi-Fi da TV.\n\n"
+            "2. Leia o QR Code ou abra o endereço ao lado no navegador do celular.\n\n"
+            "3. Selecione o arquivo chiaki-settings.json exportado pelo seu app Android e toque em Enviar.\n\n"
+            "A NovaPlay valida as chaves e adiciona os consoles encontrados. O login PSN, quando necessário, é feito separadamente.",
+            FONT_BODY, 0xb5c9ef);
+        lv_label_set_long_mode(txt, LV_LABEL_LONG_WRAP);
+        lv_obj_set_height(txt, 390);
+        lv_obj_t *qr = ui_qr(V.detail, url, 280);
+        lv_obj_set_pos(qr, 965, 190);
+        label(V.detail, 60, 580, 820, url, FONT_SMALL, 0x62b9ff);
+        label(V.detail, 965, 500, 300, "ABRA NO CELULAR", FONT_CAPTION, 0xd8e8ff);
+    } else {
+        const char *msg = !network ? "A TV ainda não tem uma conexão de rede local ativa."
+                                  : "O servidor local de importação não iniciou. Reinicie o aplicativo e tente novamente.";
+        lv_obj_t *txt = label(V.detail, 60, 180, 1180, msg, FONT_BODY, 0xffc56a);
+        lv_label_set_long_mode(txt, LV_LABEL_LONG_WRAP);
+        lv_obj_set_height(txt, 180);
+    }
+    lv_obj_t *back = panel(V.detail, 60, 670, 360, 76, 0x0757da, 18);
+    label(back, 0, 20, 360, "VOLTAR  •  OK", FONT_HEADING, 0xffffff);
+    V.detail_open = true;
+}
+
 static void activate(void) {
     switch (V.focus) {
         case NAV_HOME:
@@ -136,6 +173,9 @@ static void activate(void) {
             break;
         case NAV_FIND:
             ui_register_open();
+            break;
+        case NAV_IMPORT:
+            show_import();
             break;
         case NAV_PSN:
             ui_register_open_psn_add();
@@ -206,6 +246,7 @@ void novaplay_home_create(lv_obj_t *parent) {
     static const char *const nav_labels[NAV_COUNT] = {
         LV_SYMBOL_HOME "   Início",
         LV_SYMBOL_GPS "   Localizar Console",
+        LV_SYMBOL_DOWNLOAD "   Importar Chiaki",
         LV_SYMBOL_WIFI "   Minha Conta PSN",
         LV_SYMBOL_SETTINGS "   Configurações",
         "?   Tutorial",
