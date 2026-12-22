@@ -15,7 +15,7 @@ import zlib
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
 except ImportError as exc:
     raise SystemExit("Pillow is required to generate NovaPlay's launcher icon") from exc
 
@@ -38,34 +38,84 @@ def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None
 
 
 def write_icon(root: Path) -> None:
+    """Render NovaPlay's native launcher mark: a luminous blue N with an orbit motif."""
+    from PIL import ImageFilter
+
     assets = root / "assets"
     assets.mkdir(parents=True, exist_ok=True)
-    font_paths = [
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        "/Library/Fonts/Arial Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    size = 512
+
+    # Deep navy radial background, kept legible against the webOS dark launcher.
+    im = Image.new("RGB", (size, size), (2, 6, 24))
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            dx, dy = (x - 250) / 380.0, (y - 230) / 380.0
+            glow = max(0.0, 1.0 - (dx * dx + dy * dy) ** 0.5)
+            px[x, y] = (
+                int(2 + 4 * glow),
+                int(6 + 24 * glow),
+                int(24 + 106 * glow),
+            )
+
+    # Neon orbit and border are blurred first, then composited under the mark.
+    halo = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(halo)
+    for width, color in [(18, (0, 82, 255, 150)), (8, (0, 185, 255, 220)), (3, (115, 239, 255, 240))]:
+        hd.arc((38, 82, 474, 442), start=198, end=338, fill=color, width=width)
+        hd.arc((48, 58, 468, 452), start=18, end=158, fill=color, width=max(2, width - 2))
+    hd.rounded_rectangle((19, 19, 493, 493), radius=112,
+                         outline=(0, 120, 255, 220), width=8)
+    halo_blur = halo.filter(ImageFilter.GaussianBlur(18))
+    im = Image.alpha_composite(im.convert("RGBA"), halo_blur)
+    im = Image.alpha_composite(im, halo)
+
+    # The N is one solid, angular ribbon, not a font glyph.
+    mask = Image.new("L", (size, size), 0)
+    md = ImageDraw.Draw(mask)
+    n_poly = [
+        (118, 118), (202, 118), (374, 318), (374, 118),
+        (430, 118), (430, 394), (345, 394), (174, 194),
+        (174, 394), (118, 394),
     ]
-    font_path = next((p for p in font_paths if Path(p).exists()), None)
+    md.polygon(n_poly, fill=255)
 
-    def font(size: int):
-        return ImageFont.truetype(font_path, size) if font_path else ImageFont.load_default()
+    shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    shadow_mask = mask.filter(ImageFilter.GaussianBlur(16))
+    shadow_color = Image.new("RGBA", (size, size), (0, 35, 150, 210))
+    shadow.alpha_composite(Image.composite(shadow_color, Image.new("RGBA", (size, size)), shadow_mask))
+    im = Image.alpha_composite(im, shadow)
 
-    im = Image.new("RGB", (512, 512), (3, 8, 28))
-    pix = im.load()
-    for y in range(512):
-        for x in range(512):
-            glow = max(0.0, 1.0 - (((x - 250) ** 2 + (y - 215) ** 2) ** 0.5) / 500)
-            pix[x, y] = (int(3 + 4 * glow), int(8 + 40 * glow), int(28 + 120 * glow))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((20, 20, 492, 492), radius=112, outline=(0, 160, 255), width=14)
-    d.rounded_rectangle((56, 56, 456, 456), radius=88, outline=(22, 98, 240), width=5)
-    # A distinct N mark; the app identity is not Hotaru's firefly/controller glyph.
-    d.line([(140, 336), (140, 142), (372, 336), (372, 142)],
-           fill=(247, 251, 255), width=42, joint="curve")
-    d.line([(140, 142), (372, 142)], fill=(35, 190, 255), width=10)
-    d.rounded_rectangle((178, 378, 334, 418), radius=20, fill=(0, 110, 255))
-    im.save(assets / "icon.png", optimize=True)
-    im.resize((512, 512), Image.Resampling.LANCZOS).save(assets / "largeIcon.png", optimize=True)
+    gradient = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    gp = gradient.load()
+    for y in range(118, 395):
+        t = (y - 118) / 276.0
+        # Icy cyan at the top, saturated electric blue at the bottom.
+        c = (int(36 * (1 - t)), int(226 - 118 * t), 255, 255)
+        for x in range(118, 431):
+            gp[x, y] = c
+    ribbon = Image.composite(gradient, Image.new("RGBA", (size, size)), mask)
+    im = Image.alpha_composite(im, ribbon)
+
+    # Crisp cyan rim plus a restrained highlight along the upper diagonal.
+    rim = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    rd = ImageDraw.Draw(rim)
+    rd.line([(118, 118), (202, 118), (374, 318), (374, 118), (430, 118)],
+            fill=(150, 247, 255, 235), width=5, joint="curve")
+    rd.line([(118, 118), (118, 394), (174, 394), (174, 194), (345, 394), (430, 394)],
+            fill=(0, 155, 255, 230), width=5, joint="curve")
+    im = Image.alpha_composite(im, rim)
+
+    # Fine glass-like inner highlight on the N's upper edge.
+    shine = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shine)
+    sd.line([(135, 132), (195, 132), (368, 330)],
+            fill=(255, 255, 255, 100), width=3, joint="curve")
+    im = Image.alpha_composite(im, shine)
+
+    final = im.convert("RGB")
+    final.save(assets / "icon.png", optimize=True)
+    final.resize((512, 512), Image.Resampling.LANCZOS).save(assets / "largeIcon.png", optimize=True)
 
 
 
