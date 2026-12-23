@@ -21,11 +21,11 @@ def main() -> None:
     # jitter cushion once. A user who chooses Off after upgrading keeps that
     # choice because subsequent saves write version 2.
     config = root / "src/config/config.c"
-    replace_once(config, "#define FILE_VERSION 1", "#define FILE_VERSION 2")
+    replace_once(config, "#define FILE_VERSION 1", "#define FILE_VERSION 3")
     replace_once(
         config,
         ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false },",
-        ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false, .smooth_ms = 100 },",
+        ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false, .smooth_ms = 75 },",
     )
     replace_once(
         config,
@@ -57,9 +57,10 @@ def main() -> None:
         "    fclose(f);\n"
         "    validate();\n",
         "    fclose(f);\n"
-        "    if (g_config_file_version < 2 && g_config.stream.smooth_ms == 0) {\n"
-        "        g_config.stream.smooth_ms = 100;\n"
-        '        log_msg("config: enabled 100 ms smoothing for steadier frame pacing");\n'
+        "    if (((g_config_file_version < 2 && g_config.stream.smooth_ms == 0) ||
+        (g_config_file_version < 3 && g_config.stream.smooth_ms == 100))) {\n"
+        "        g_config.stream.smooth_ms = 75;\n"
+        '        log_msg("config: enabled 75 ms smoothing for lower-latency frame pacing");\n'
         "    }\n"
         "    validate();\n",
     )
@@ -121,8 +122,8 @@ def main() -> None:
     cfg = config.read_text(encoding="utf-8")
     real = session.read_text(encoding="utf-8")
     pacer = pacer_h.read_text(encoding="utf-8")
-    assert "FILE_VERSION 2" in cfg and ".smooth_ms = 100" in cfg
-    assert "g_config_file_version < 2" in cfg and "g_config.stream.smooth_ms = 100" in cfg
+    assert "FILE_VERSION 3" in cfg and ".smooth_ms = 75" in cfg
+    assert "g_config_file_version < 2" in cfg and "g_config.stream.smooth_ms = 75" in cfg
     assert "video_wait_until(due);" in real and "SDL_GetPerformanceCounter()" in real
     assert "PACER_MARGIN_MS 25.0" in pacer
     print("Play frame pacing: 100 ms default/migration, 25 ms jitter reserve, high-resolution frame-slot waits.")
