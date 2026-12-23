@@ -23,7 +23,7 @@ except ImportError as exc:
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
 APP_ID = "com.play.tv"
 APP_TITLE = "Play"
-APP_VERSION = "3.0.7"
+APP_VERSION = "3.0.8"
 
 
 def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
