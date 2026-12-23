@@ -42,7 +42,7 @@ def main() -> None:
     home_settings = root / "src/ui/home_settings.c"
     replace_once(
         home_settings,
-        '    { "High quality", 1920, 1080, 60, 30000 },',
+        '    { "Alta qualidade", 1920, 1080, 60, 20000 },',
         '    { "High quality", 1920, 1080, 60, 20000 },',
     )
 
