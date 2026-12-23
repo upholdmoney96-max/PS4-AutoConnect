@@ -112,7 +112,7 @@ jobs:
           assert "out->video_queue_drops = g_stats.video_queue_drops;" in stats_real
           assert "out->ndl_video_queue_frames = g_stats.ndl_video_queue_frames;" in stats_real
           assert "stream_menu_health_text" in stream_menu and "NDL %s fr/%s ms" in stream_menu
-          assert "pacer resets %u" in stream_menu
+          assert "reinícios pacer %u" in stream_menu
           audio = Path("hotaru/src/media/ndl.c").read_text(encoding="utf-8")
           harness = Path("hotaru/tests/host/harness.c").read_text(encoding="utf-8")
           assert "audio_settings_t" in config and "bass_db" in config and "treble_db" in config
