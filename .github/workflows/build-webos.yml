@@ -2,7 +2,7 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.6, hotfix/play-lan-discovery-3.0.6]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
@@ -78,13 +78,20 @@ jobs:
           python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
           python3 - <<'PY'
+          from pathlib import Path
+          app = Path("hotaru/src/app.c").read_text(encoding="utf-8")
+          assert "found_index(c, &by_mac) == found && has_lan(c)" in app
+          assert "(has_lan(c) || mac_set(c->server_mac))" not in app
+          print("LAN discovery merge guard verified: PSN-only MACs no longer hide local discovery.")
+          PY
+          python3 - <<'PY'
           import json
           from pathlib import Path
           p = Path("hotaru/appinfo.json")
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "Play", d
-          assert d["version"] == "3.0.5", d
+          assert d["version"] == "3.0.6", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
           python3 - <<'PY'
@@ -168,10 +175,10 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.0.5-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.0.6-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/Play-3.0.5-arm.ipk"
-          ar t "$GITHUB_WORKSPACE/output/Play-3.0.5-arm.ipk" > ar-members.txt
+          ar x "$GITHUB_WORKSPACE/output/Play-3.0.6-arm.ipk"
+          ar t "$GITHUB_WORKSPACE/output/Play-3.0.6-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
           tar -xzf data.tar.gz
@@ -199,22 +206,22 @@ jobs:
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "Play", d
-          assert d["version"] == "3.0.5", d
+          assert d["version"] == "3.0.6", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
           print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
           print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
-          sha256sum Play-3.0.5-arm.ipk > Play-3.0.5-arm.ipk.sha256
+          sha256sum Play-3.0.6-arm.ipk > Play-3.0.6-arm.ipk.sha256
           ls -lh *
 
       - name: Upload Play native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: Play-native-webOS-3.0.5
+          name: Play-native-webOS-3.0.6
           path: |
-            output/Play-3.0.5-arm.ipk
-            output/Play-3.0.5-arm.ipk.sha256
+            output/Play-3.0.6-arm.ipk
+            output/Play-3.0.6-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
