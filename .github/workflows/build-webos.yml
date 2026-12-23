@@ -13,10 +13,10 @@ on:
 permissions:
   contents: read
 
-# Do not cancel an expensive native build when another commit is pushed.
+# Prefer the latest source revision; obsolete native builds are superseded.
 concurrency:
   group: novaplay-native-webos-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
