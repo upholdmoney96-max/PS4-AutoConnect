@@ -34,7 +34,7 @@ def main() -> None:
 
     replace_once(root, "src/config/config.c",
         ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false },",
-        ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 20000, .hdr = false },")
+        ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false },")
     replace_once(root, "src/config/config.c",
         ".input = { .rumble = true, .touchpad = true }, .session = { .sleep_on_disconnect = false }",
         ".input = { .rumble = true, .touchpad = true }, .audio = { .bass_db = 0, .treble_db = 0, .volume_pct = 100 }, .session = { .sleep_on_disconnect = false }")
@@ -172,7 +172,7 @@ def main() -> None:
         '    lv_obj_t *audio_big, *audio_note;                                 /* Audio summary */\n')
     replace_once(root, "src/ui/home_settings.c",
         '    { "Equilibrado", 1920, 1080, 60, 15000 },',
-        '    { "Equilibrado", 1920, 1080, 60, 20000 },')
+        '    { "Equilibrado", 1920, 1080, 60, 15000 },')
     anchor = 'static void build_pad(void) {\n'
     audio_code = r'''
 /* ---------- low-latency audio profiles ---------- */
@@ -289,13 +289,13 @@ static void audio_apply(int row, int value) {
         'static const char *const sym[SET__N] = { LV_SYMBOL_VIDEO, "", "", LV_SYMBOL_LIST, "", LV_SYMBOL_VOLUME_MID };')
     replace_once(root, "tests/host/harness.c",
         'config_load() && c->stream.bitrate_kbps == 15000 && c->stream.fps == 60',
-        'config_load() && c->stream.bitrate_kbps == 20000 && c->stream.fps == 60')
+        'config_load() && c->stream.bitrate_kbps == 15000 && c->stream.fps == 60')
     replace_once(root, "tests/host/harness.c",
         'st->width == 1920 && st->height == 1080 && st->bitrate_kbps == 15000',
-        'st->width == 1920 && st->height == 1080 && st->bitrate_kbps == 20000')
+        'st->width == 1920 && st->height == 1080 && st->bitrate_kbps == 15000')
     replace_once(root, "tests/host/harness.c",
         '!config_get()->stream.custom && config_get()->stream.bitrate_kbps == 15000',
-        '!config_get()->stream.custom && config_get()->stream.bitrate_kbps == 20000')
+        '!config_get()->stream.custom && config_get()->stream.bitrate_kbps == 15000')
     replace_once(root, "tests/host/harness.c",
         'static const char *const panels[] = { "settings-stream", "settings-controller", "settings-account", "settings-log",\n'
         '                                          "settings-about" };\n'
@@ -359,7 +359,7 @@ static void audio_apply(int row, int value) {
     assert "build_audio();" in check and "SET_AUDIO" in check
     assert check.count('add_row(SET_AUDIO,') == 4
     print("Audio EQ/profile panel + persistent settings + live NDL DSP applied.")
-    print("Wired-stream balanced default: 1080p60 / H.264 on PS4 / 20 Mbps / HDR off.")
+    print("Wired-stream balanced default: 1080p60 / H.264 on PS4 / 15 Mbps / HDR off.")
 
 if __name__ == "__main__":
     main()
