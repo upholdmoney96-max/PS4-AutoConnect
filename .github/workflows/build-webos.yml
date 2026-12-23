@@ -169,6 +169,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
           cp "$ipk" "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
+          ar x "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk"
           ar t "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
