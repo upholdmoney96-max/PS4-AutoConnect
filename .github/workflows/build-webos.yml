@@ -106,6 +106,7 @@ jobs:
           assert "audio_settings_t" in config and "bass_db" in config and "treble_db" in config
           assert "build_audio();" in settings and "SET_AUDIO" in settings
           assert "ndl_set_audio_settings" in audio
+          assert "if (bass_db != 0 || treble_db != 0 || volume_pct != 100)" in audio
           assert "Audio: presets, manual EQ and saved settings work" in harness
           print("Play audio controls, persistence, DSP and host-test coverage are present.")
           PY
