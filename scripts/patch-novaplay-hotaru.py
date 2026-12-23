@@ -23,7 +23,7 @@ except ImportError as exc:
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
 APP_ID = "com.play.tv"
 APP_TITLE = "Play"
-APP_VERSION = "3.0.5"
+APP_VERSION = "3.0.6"
 
 
 def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
@@ -428,7 +428,9 @@ static bool discovery_claimed(int found) {
     for (int e = 0; e < config_host_count(); e++) {
         const config_host_t *c = config_host(e);
         bool by_mac = false;
-        if (found_index(c, &by_mac) == found && (has_lan(c) || mac_set(c->server_mac))) return true;
+        /* A PSN-only entry can carry a MAC without being LAN-paired. Only an entry
+         * with a real LAN address may reserve a discovery result from being merged. */
+        if (found_index(c, &by_mac) == found && has_lan(c)) return true;
     }
     return false;
 }
