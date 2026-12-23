@@ -112,9 +112,9 @@ def main() -> None:
         "icon": "icon.png",
         "largeIcon": "largeIcon.png",
         "title": APP_TITLE,
-        "appDescription": "Play - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
+        "appDescription": "PlayStation - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
         "version": APP_VERSION,
-        "vendor": "Play",
+        "vendor": "PlayStation",
         "iconColor": "#006BFF",
     })
     info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -222,7 +222,7 @@ def main() -> None:
         "Built with": "Tecnologia",
         "Diagnostics": "Diagnóstico",
         "ABOUT": "SOBRE O APP",
-        "Hotaru": "Play",
+        "Hotaru": "PlayStation",
         "Open source (AGPL-3.0), built on chiaki-ng. ": "Código aberto (AGPL-3.0), baseado em libchiaki. ",
         "Source: ": "Código-fonte: ",
         "Video settings apply the next time you connect.": "As opções de vídeo valem na próxima conexão.",
@@ -601,7 +601,7 @@ static bool psn_discovery_merge(void) {
         theme = theme.replace(before, after)
     theme_path.write_text(theme, encoding="utf-8")
 
-    # Replace the original firefly/controller mark with Play's N glyph.
+    # Replace the original firefly/controller mark with the PlayStation PS monogram.
     logo_path = root / "src/ui/logo.c"
     logo = logo_path.read_text(encoding="utf-8")
     start = logo.index("static void draw_glyph(")
@@ -624,17 +624,27 @@ static bool psn_discovery_merge(void) {
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
     line.color = lv_color_white();
-    line.width = S(42);
+    line.width = S(34);
     if (line.width < 2) line.width = 2;
     line.round_start = 1;
     line.round_end = 1;
     line.opa = LV_OPA_COVER;
-    lv_point_t n_mark[] = {
-        { S(134), S(368) }, { S(134), S(144) },
-        { S(378), S(368) }, { S(378), S(144) }
+    lv_point_t p_mark[] = {
+        { S(148), S(380) }, { S(148), S(132) },
+        { S(278), S(132) }, { S(334), S(178) },
+        { S(334), S(222) }, { S(278), S(260) },
+        { S(148), S(260) }
     };
-    lv_canvas_draw_line(cv, n_mark, 2, &line);
-    lv_canvas_draw_line(cv, n_mark + 1, 3, &line);
+    lv_point_t s_mark[] = {
+        { S(382), S(178) }, { S(330), S(142) },
+        { S(252), S(142) }, { S(202), S(182) },
+        { S(202), S(218) }, { S(258), S(252) },
+        { S(326), S(286) }, { S(326), S(326) },
+        { S(270), S(366) }, { S(188), S(366) },
+        { S(136), S(330) }
+    };
+    lv_canvas_draw_line(cv, p_mark, 7, &line);
+    lv_canvas_draw_line(cv, s_mark, 11, &line);
 #undef S
 }'''
     logo = logo[:start] + replacement + logo[end:]
