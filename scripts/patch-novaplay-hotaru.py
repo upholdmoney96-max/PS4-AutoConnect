@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch the pinned Hotaru native webOS client into NovaPlay, keeping its native streaming core.
+"""Patch the pinned Hotaru native webOS client into Play, keeping its native streaming core.
 
 This intentionally changes the app's own presentation and Portuguese user-facing copy.
 It does not copy Hotaru's package identity or remove its AGPL/third-party notices.
@@ -17,13 +17,13 @@ from pathlib import Path
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageFilter
 except ImportError as exc:
-    raise SystemExit("Pillow is required to generate NovaPlay's launcher icon") from exc
+    raise SystemExit("Pillow is required to generate Play's launcher icon") from exc
 
 
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
-APP_ID = "com.novaplay.tv"
-APP_TITLE = "NovaPlay"
-APP_VERSION = "3.0.3"
+APP_ID = "com.play.tv"
+APP_TITLE = "Play"
+APP_VERSION = "3.0.4"
 
 
 def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
@@ -33,12 +33,12 @@ def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None
     for before, after in mapping.items():
         text = text.replace('"' + before + '"', '"' + after + '"')
     if text == original:
-        raise RuntimeError(f"No NovaPlay text patch applied to {relative}; upstream changed?")
+        raise RuntimeError(f"No Play text patch applied to {relative}; upstream changed?")
     path.write_text(text, encoding="utf-8")
 
 
 def write_icon(root: Path) -> None:
-    """Render NovaPlay's native launcher mark: a luminous blue N with an orbit motif."""
+    """Render Play's native launcher mark: a luminous blue N with an orbit motif."""
     from PIL import ImageFilter
 
     assets = root / "assets"
@@ -129,7 +129,7 @@ def replace_source_once(root: Path, relative: str, before: str, after: str) -> N
 
 def main() -> None:
     if len(sys.argv) != 2:
-        raise SystemExit("usage: patch-novaplay-hotaru.py <hotaru-checkout>")
+        raise SystemExit("usage: patch-play-hotaru.py <hotaru-checkout>")
     root = Path(sys.argv[1]).resolve()
     required = [root / "appinfo.json", root / "CMakeLists.txt", root / "src/app.c",
                 root / "src/ui/home.c", root / "LICENSE", root / "THIRD_PARTY_NOTICES.md"]
@@ -146,15 +146,15 @@ def main() -> None:
         "icon": "icon.png",
         "largeIcon": "largeIcon.png",
         "title": APP_TITLE,
-        "appDescription": "NovaPlay - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
+        "appDescription": "Play - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
         "version": APP_VERSION,
-        "vendor": "NovaPlay",
+        "vendor": "Play",
         "iconColor": "#006BFF",
     })
     info_path.write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     home = {
-        "Hotaru %s is available": "NovaPlay %s está disponível",
+        "Hotaru %s is available": "Play %s está disponível",
         "Ready, playing %s": "Pronto: executando %s",
         "Ready on this network": "Pronto nesta rede",
         "In rest mode: Start Remote Play wakes it up": "Em repouso: Conectar Agora ativa o console",
@@ -248,7 +248,7 @@ def main() -> None:
         "CONSOLES ON THIS ACCOUNT": "CONSOLES NESTA CONTA",
         "Add a PSN account": "Conectar Conta PSN",
         "Sign in on your phone; it sits next to the others": "Entre pelo celular para adicionar sua conta",
-        "Hotaru ": "NovaPlay ",
+        "Hotaru ": "Play ",
         "Remote Play": "Remote Play",
         "libchiaki: real sessions and registration": "Sessões reais e registro nativo",
         "Simulated sessions (libchiaki not linked)": "Sessão simulada: motor nativo não vinculado",
@@ -256,7 +256,7 @@ def main() -> None:
         "Built with": "Tecnologia",
         "Diagnostics": "Diagnóstico",
         "ABOUT": "SOBRE O APP",
-        "Hotaru": "NovaPlay",
+        "Hotaru": "Play",
         "Open source (AGPL-3.0), built on chiaki-ng. ": "Código aberto (AGPL-3.0), baseado em libchiaki. ",
         "Source: ": "Código-fonte: ",
         "Video settings apply the next time you connect.": "As opções de vídeo valem na próxima conexão.",
@@ -382,7 +382,7 @@ def main() -> None:
         "Cancel": "Cancelar",
     }
     splash = {
-        "Hotaru": "NovaPlay",
+        "Hotaru": "Play",
         "PlayStation Remote Play": "Remote Play para PS4 e PS5",
         "Starting up": "Iniciando",
     }
@@ -539,7 +539,7 @@ static bool psn_discovery_merge(void) {
         theme = theme.replace(before, after)
     theme_path.write_text(theme, encoding="utf-8")
 
-    # Replace the original firefly/controller mark with NovaPlay's N glyph.
+    # Replace the original firefly/controller mark with Play's N glyph.
     logo_path = root / "src/ui/logo.c"
     logo = logo_path.read_text(encoding="utf-8")
     start = logo.index("static void draw_glyph(")
@@ -578,17 +578,17 @@ static bool psn_discovery_merge(void) {
     logo = logo[:start] + replacement + logo[end:]
     logo_path.write_text(logo, encoding="utf-8")
 
-    # Give NovaPlay its own persistent settings/log namespace and source link.
+    # Give Play its own persistent settings/log namespace and source link.
     config_path = root / "src/config/config.c"
     config = config_path.read_text(encoding="utf-8")
-    config = config.replace('"hotaru.conf"', '"novaplay.conf"')
-    config = config.replace('"/tmp/hotaru"', '"/tmp/novaplay"')
+    config = config.replace('"hotaru.conf"', '"play.conf"')
+    config = config.replace('"/tmp/hotaru"', '"/tmp/play"')
     config = config.replace('"HOTARU_CONFIG_DIR"', '"NOVAPLAY_CONFIG_DIR"')
     config_path.write_text(config, encoding="utf-8")
 
     log_path = root / "src/log.c"
     if log_path.exists():
-        log_text = log_path.read_text(encoding="utf-8").replace("/tmp/hotaru.log", "/tmp/novaplay.log")
+        log_text = log_path.read_text(encoding="utf-8").replace("/tmp/hotaru.log", "/tmp/play.log")
         log_path.write_text(log_text, encoding="utf-8")
 
     splash_path = root / "src/ui/splash.c"
@@ -623,12 +623,12 @@ static bool psn_discovery_merge(void) {
     # Assert the actual package identity and the key branded strings before CI builds.
     final_info = json.loads(info_path.read_text(encoding="utf-8"))
     assert final_info["id"] == APP_ID and final_info["title"] == APP_TITLE
-    assert "NovaPlay" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
+    assert "Play" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
     assert "Conectar Agora" in (root / "src/ui/home.c").read_text(encoding="utf-8")
     assert "Minha Conta PSN" in (root / "src/ui/home_settings.c").read_text(encoding="utf-8")
     assert "psn_discovery_merge" in (root / "src/app.c").read_text(encoding="utf-8")
     assert (root / "LICENSE").is_file() and (root / "THIRD_PARTY_NOTICES.md").is_file()
-    print(f"NovaPlay patch applied to Hotaru {HOTARU_SHA}: {APP_ID} {APP_VERSION}")
+    print(f"Play patch applied to Hotaru {HOTARU_SHA}: {APP_ID} {APP_VERSION}")
 
 
 if __name__ == "__main__":
