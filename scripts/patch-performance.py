@@ -71,7 +71,7 @@ def main() -> None:
     replace_once(settings, old_focus, new_focus)
 
     check = settings.read_text(encoding="utf-8")
-    focus = check.split("void home_settings_focus(int panel, int row) {", 1)[1].split("\\n}", 1)[0]
+    focus = check.split("void home_settings_focus(int panel, int row) {", 1)[1].split("\n}", 1)[0]
     if "for (int p = 0; p < SET__N" in focus or "g.rows[p]" in focus:
         raise RuntimeError("Settings focus still iterates hidden panels")
     if "g.rows[panel][i]" not in focus:
