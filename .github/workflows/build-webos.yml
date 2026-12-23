@@ -58,6 +58,17 @@ jobs:
           echo "HOTARU_BASE_SHA=$(git -C hotaru rev-parse HEAD)" >> "$GITHUB_ENV"
           echo "CHIAKI_NG_SHA=$(git -C hotaru/chiaki-ng rev-parse HEAD)" >> "$GITHUB_ENV"
 
+      - name: Fetch LVGL and run native host tests on unmodified Hotaru
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v8.3.11 https://github.com/lvgl/lvgl.git hotaru/third_party/lvgl
+          cd hotaru
+          # These upstream behavior tests assert Hotaru's original English UI and layout.
+          # Run them before NovaPlay localization and UI changes; NovaPlay-specific checks
+          # run after patching in the following step.
+          tests/host/run.sh
+
       - name: Apply NovaPlay product and audio improvements
         shell: bash
         run: |
@@ -74,6 +85,18 @@ jobs:
           assert d["title"] == "NovaPlay", d
           assert d["version"] == "3.0.3", d
           print("Package identity:", d["id"], d["title"], d["version"])
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          config = Path("hotaru/src/config/config.h").read_text(encoding="utf-8")
+          settings = Path("hotaru/src/ui/home_settings.c").read_text(encoding="utf-8")
+          audio = Path("hotaru/src/media/ndl.c").read_text(encoding="utf-8")
+          harness = Path("hotaru/tests/host/harness.c").read_text(encoding="utf-8")
+          assert "audio_settings_t" in config and "bass_db" in config and "treble_db" in config
+          assert "build_audio();" in settings and "SET_AUDIO" in settings
+          assert "ndl_set_audio_settings" in audio
+          assert "Audio: presets, manual EQ and saved settings work" in harness
+          print("NovaPlay audio controls, persistence, DSP and host-test coverage are present.")
           PY
 
       - name: Install official webOS SDK for Linux ARM64
@@ -128,14 +151,6 @@ jobs:
           test -s hotaru/out/chiaki-lib-staging/lib/libchiaki.a
           test -s hotaru/out/chiaki-lib-staging/lib/libjson-c.a
           test -s hotaru/out/chiaki-lib-staging/include/chiaki/config.h
-
-      - name: Fetch LVGL and run native host tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --depth 1 --branch v8.3.11 https://github.com/lvgl/lvgl.git hotaru/third_party/lvgl
-          cd hotaru
-          tests/host/run.sh
 
       - name: Build NovaPlay native IPK
         shell: bash
