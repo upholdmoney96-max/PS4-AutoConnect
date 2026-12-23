@@ -2,7 +2,7 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.9, fix/play-fluidity-3.0.9]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.1.0, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.1.0]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
@@ -94,7 +94,7 @@ jobs:
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PlayStation", d
-          assert d["version"] == "3.0.9", d
+          assert d["version"] == "3.1.0", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
           python3 - <<'PY'
@@ -123,6 +123,11 @@ jobs:
           assert "#define VIDEO_SLOTS   48" in session, "Keep the original paced video feeder capacity"
           assert "queued_before" not in session and "ndl_push_video(data, len, 0);" in session, "Unexpected extra per-frame wait"
           assert "motion_to(t->tile, MO_GROW, s - TILE_S, ms, 0, motion_spring);" in home
+          settings = Path("hotaru/src/ui/home_settings.c").read_text(encoding="utf-8")
+          focus = settings.split("void home_settings_focus(int panel, int row) {", 1)[1].split("\\n}", 1)[0]
+          assert "for (int p = 0; p < SET__N" not in focus and "g.rows[panel][i]" in focus
+          assert '{ "High quality", 1920, 1080, 60, 20000 },' in settings
+          assert '{ "High quality", 1920, 1080, 60, 30000 },' not in settings
           print("Verified PS4-primary PSN fallback, PSN-only Add flow, panel animation and bounded NDL video pipeline.")
           PY
 
@@ -194,10 +199,10 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.0.9-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.1.0-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/Play-3.0.9-arm.ipk"
-          ar t "$GITHUB_WORKSPACE/output/Play-3.0.9-arm.ipk" > ar-members.txt
+          ar x "$GITHUB_WORKSPACE/output/Play-3.1.0-arm.ipk"
+          ar t "$GITHUB_WORKSPACE/output/Play-3.1.0-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
           tar -xzf data.tar.gz
@@ -225,22 +230,22 @@ jobs:
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PlayStation", d
-          assert d["version"] == "3.0.9", d
+          assert d["version"] == "3.1.0", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
           print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
           print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
-          sha256sum Play-3.0.9-arm.ipk > Play-3.0.9-arm.ipk.sha256
+          sha256sum Play-3.1.0-arm.ipk > Play-3.1.0-arm.ipk.sha256
           ls -lh *
 
       - name: Upload Play native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: Play-native-webOS-3.0.9
+          name: Play-native-webOS-3.1.0
           path: |
-            output/Play-3.0.9-arm.ipk
-            output/Play-3.0.9-arm.ipk.sha256
+            output/Play-3.1.0-arm.ipk
+            output/Play-3.1.0-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14

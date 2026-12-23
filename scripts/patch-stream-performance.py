@@ -36,12 +36,22 @@ def main() -> None:
     if config_source.count(stock_default) != 1:
         raise RuntimeError("config.c: expected the stock 1080p60 / 15 Mbps default")
 
+    # Keep the Home panel's High quality preset useful without forcing the
+    # 30 Mbps rate from the old preset. Balanced stays at 15 Mbps; High quality
+    # becomes 20 Mbps. The custom bitrate control remains available.
+    home_settings = root / "src/ui/home_settings.c"
+    replace_once(
+        home_settings,
+        '    { "High quality", 1920, 1080, 60, 30000 },',
+        '    { "High quality", 1920, 1080, 60, 20000 },',
+    )
+
     menu = root / "src/ui/stream_menu.c"
     replace_once(
         menu,
         "static const int g_smooth_ms[] = { 0, 100, 150, 200 };",
         "static const int g_smooth_ms[] = { 0, 100, 150, 200 };\n"
-        "static const int g_quality_bitrate_kbps[] = { 6000, 10000, 12000, 15000 };",
+        "static const int g_quality_bitrate_kbps[] = { 6000, 10000, 15000, 20000 };",
     )
     replace_once(
         menu,
@@ -52,7 +62,7 @@ def main() -> None:
         "        motion_roll_text(g.note,",
     )
 
-    print("Play video tuning: original paced 48-slot feeder, no extra per-frame wait, 1080p60 up to 15 Mbps.")
+    print("Play video tuning: original paced 48-slot feeder, no extra per-frame wait, Balanced 15 Mbps / High quality 20 Mbps.")
 
 
 if __name__ == "__main__":
