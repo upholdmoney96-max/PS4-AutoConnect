@@ -22,13 +22,21 @@ def main() -> None:
         "#define VIDEO_SLOTS   48                /* 0.8 s of 60 fps video: the smoothing delay waits here */",
         "#define VIDEO_SLOTS   8                 /* bounded ~133 ms queue at 60 fps; avoids stale-frame buildup */")
 
+    # Home tiles used to animate width and height independently. LVGL recalculates
+    # layout for both properties on every animation tick, across every tile.
+    # Animate one transform property instead: it scales width+height together and
+    # does not trigger repeated layout passes. The resting geometry remains TILE_S.
+    replace_once(root / "src/ui/home.c",
+        "        motion_to(t->tile, MO_W, s, ms, 0, NULL);\n        motion_to(t->tile, MO_H, s, ms, 0, NULL);",
+        "        motion_to(t->tile, MO_GROW, s - TILE_S, ms, 0, motion_spring);")
+
     # The Balanced preset must agree with the 20 Mbps wired default, otherwise the panel
     # incorrectly labels a fresh install as Custom and makes the UI confusing.
     replace_once(root / "src/ui/home_settings.c",
         '{ "Balanced", 1920, 1080, 60, 15000 },',
         '{ "Balanced", 1920, 1080, 60, 20000 },')
 
-    print("Play performance patch: short video queue and matching 1080p60/20 Mbps Balanced profile")
+    print("Play 3.0.5: panel tile focus uses a single transform animation (no per-frame layout resize); stream queue/profile retained")
 
 if __name__ == "__main__":
     main()
