@@ -57,8 +57,8 @@ def main() -> None:
         "    fclose(f);\n"
         "    validate();\n",
         "    fclose(f);\n"
-        "    if (((g_config_file_version < 2 && g_config.stream.smooth_ms == 0) ||
-        (g_config_file_version < 3 && g_config.stream.smooth_ms == 100))) {\n"
+        "    if ((g_config_file_version < 2 && g_config.stream.smooth_ms == 0) ||\n"
+        "        (g_config_file_version < 3 && g_config.stream.smooth_ms == 100)) {\n"
         "        g_config.stream.smooth_ms = 75;\n"
         '        log_msg("config: enabled 75 ms smoothing for lower-latency frame pacing");\n'
         "    }\n"
@@ -123,10 +123,10 @@ def main() -> None:
     real = session.read_text(encoding="utf-8")
     pacer = pacer_h.read_text(encoding="utf-8")
     assert "FILE_VERSION 3" in cfg and ".smooth_ms = 75" in cfg
-    assert "g_config_file_version < 2" in cfg and "g_config.stream.smooth_ms = 75" in cfg
+    assert "g_config_file_version < 2" in cfg and "g_config_file_version < 3" in cfg and "g_config.stream.smooth_ms = 75" in cfg
     assert "video_wait_until(due);" in real and "SDL_GetPerformanceCounter()" in real
     assert "PACER_MARGIN_MS 25.0" in pacer
-    print("Play frame pacing: 100 ms default/migration, 25 ms jitter reserve, high-resolution frame-slot waits.")
+    print("Play frame pacing: 75 ms default/migration, 25 ms jitter reserve, high-resolution frame-slot waits.")
 
 
 if __name__ == "__main__":
