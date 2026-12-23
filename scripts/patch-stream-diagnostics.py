@@ -72,7 +72,9 @@ def main() -> None:
     )
     replace_once(
         real,
+        "    memset(&g_stats, 0, sizeof(g_stats));\n"
         "    g_stats.vbuf_max = g_stats.abuf_max_ms = -1;\n",
+        "    memset(&g_stats, 0, sizeof(g_stats));\n"
         "    g_stats.vbuf_max = g_stats.abuf_max_ms = -1;\n"
         "    g_stats.ndl_video_queue_frames = g_stats.ndl_audio_buffered_ms = -1;\n"
         "    g_stats.socket_drops_window = -1;\n",
