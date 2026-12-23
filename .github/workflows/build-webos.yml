@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/audio-eq-wired-stream]
     paths:
-      - "scripts/patch-play-hotaru.py"
+      - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
       - "scripts/patch-performance.py"
       - ".github/workflows/build-webos.yml"
@@ -74,8 +74,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/patch-play-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py
-          python3 scripts/patch-play-hotaru.py hotaru
+          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py
+          python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
           python3 - <<'PY'
           import json
