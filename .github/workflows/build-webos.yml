@@ -77,6 +77,7 @@ jobs:
           python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py
           python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
+          python3 scripts/patch-performance.py hotaru
           python3 - <<'PY'
           from pathlib import Path
           app = Path("hotaru/src/app.c").read_text(encoding="utf-8")
@@ -117,7 +118,9 @@ jobs:
           assert 'void ui_register_open(void) { register_open_at(REG_METHOD); }' not in register
           assert "Pair a PS5 or PS4 with its PIN, or sign in to PSN" not in home
           assert "PIN or PSN account" not in home
-          print("Verified PS4-primary PSN fallback, stable LAN merge and PSN-only Add console flow.")
+          assert "#define VIDEO_SLOTS   48" in session, "Streaming queue must remain unchanged"
+          assert "motion_to(t->tile, MO_GROW, s - TILE_S, ms, 0, motion_spring);" in home
+          print("Verified PS4-primary PSN fallback, PSN-only Add flow, panel animation and unchanged streaming queue.")
           PY
 
       - name: Install official webOS SDK for Linux ARM64
