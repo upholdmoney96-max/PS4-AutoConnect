@@ -198,8 +198,8 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
           cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.0.8-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/Play-3.0.7-arm.ipk"
-          ar t "$GITHUB_WORKSPACE/output/Play-3.0.7-arm.ipk" > ar-members.txt
+          ar x "$GITHUB_WORKSPACE/output/Play-3.0.8-arm.ipk"
+          ar t "$GITHUB_WORKSPACE/output/Play-3.0.8-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
           tar -xzf data.tar.gz
@@ -234,7 +234,7 @@ jobs:
           print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
-          sha256sum Play-3.0.7-arm.ipk > Play-3.0.7-arm.ipk.sha256
+          sha256sum Play-3.0.8-arm.ipk > Play-3.0.8-arm.ipk.sha256
           ls -lh *
 
       - name: Upload Play native IPK
@@ -242,7 +242,7 @@ jobs:
         with:
           name: Play-native-webOS-3.0.8
           path: |
-            output/Play-3.0.7-arm.ipk
-            output/Play-3.0.7-arm.ipk.sha256
+            output/Play-3.0.8-arm.ipk
+            output/Play-3.0.8-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
