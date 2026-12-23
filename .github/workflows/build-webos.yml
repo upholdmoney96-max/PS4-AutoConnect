@@ -178,11 +178,11 @@ jobs:
 
           # webOS IPKs store app files under usr/palm/applications/<app-id>/;
           # do not assume Debian's flat ./appinfo.json layout.
-          appinfo_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/appinfo\\.json$' data-members.txt || true)"
-          packageinfo_path="$(grep -m1 -E '(^|/)usr/palm/packages/com\\.novaplay\\.tv/packageinfo\\.json$' data-members.txt || true)"
-          binary_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/hotaru$' data-members.txt || true)"
-          icon_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/icon\\.png$' data-members.txt || true)"
-          large_icon_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/largeIcon\\.png$' data-members.txt || true)"
+          appinfo_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\.novaplay\.tv/appinfo\.json$' data-members.txt || true)"
+          packageinfo_path="$(grep -m1 -E '(^|/)usr/palm/packages/com\.novaplay\.tv/packageinfo\.json$' data-members.txt || true)"
+          binary_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\.novaplay\.tv/hotaru$' data-members.txt || true)"
+          icon_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\.novaplay\.tv/icon\.png$' data-members.txt || true)"
+          large_icon_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\.novaplay\.tv/largeIcon\.png$' data-members.txt || true)"
           test -n "$appinfo_path"
           test -n "$packageinfo_path"
           test -n "$binary_path"
