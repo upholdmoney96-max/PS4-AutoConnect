@@ -2,13 +2,14 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
       - "scripts/patch-performance.py"
       - "scripts/patch-stream-performance.py"
       - "scripts/patch-stream-diagnostics.py"
+      - "scripts/patch-frame-pacing.py"
       - ".github/workflows/build-webos.yml"
       - "README.md"
   workflow_dispatch:
@@ -72,16 +73,17 @@ jobs:
           # run after patching in the following step.
           tests/host/run.sh
 
-      - name: Apply Play product and audio improvements
+      - name: Apply Play product, audio and frame-pacing improvements
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py scripts/patch-stream-performance.py scripts/patch-stream-diagnostics.py
+          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py scripts/patch-stream-performance.py scripts/patch-stream-diagnostics.py scripts/patch-frame-pacing.py
           python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
           python3 scripts/patch-performance.py hotaru
           python3 scripts/patch-stream-performance.py hotaru
           python3 scripts/patch-stream-diagnostics.py hotaru
+          python3 scripts/patch-frame-pacing.py hotaru
           python3 - <<'PY'
           from pathlib import Path
           app = Path("hotaru/src/app.c").read_text(encoding="utf-8")
@@ -96,7 +98,7 @@ jobs:
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PlayStation", d
-          assert d["version"] == "3.2.0", d
+          assert d["version"] == "3.3.0", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
           python3 - <<'PY'
@@ -110,6 +112,7 @@ jobs:
           assert "out->video_queue_drops = g_stats.video_queue_drops;" in stats_real
           assert "out->ndl_video_queue_frames = g_stats.ndl_video_queue_frames;" in stats_real
           assert "stream_menu_health_text" in stream_menu and "NDL %s fr/%s ms" in stream_menu
+          assert "pacer resets %u" in stream_menu
           audio = Path("hotaru/src/media/ndl.c").read_text(encoding="utf-8")
           harness = Path("hotaru/tests/host/harness.c").read_text(encoding="utf-8")
           assert "audio_settings_t" in config and "bass_db" in config and "treble_db" in config
@@ -117,7 +120,14 @@ jobs:
           assert "ndl_set_audio_settings" in audio
           assert "if (bass_db != 0 || treble_db != 0 || volume_pct != 100)" in audio
           assert "Audio: presets, manual EQ and saved settings work" in harness
-          print("Play audio controls, persistence, DSP and host-test coverage are present.")
+          config_c = Path("hotaru/src/config/config.c").read_text(encoding="utf-8")
+          pacer_h = Path("hotaru/src/media/pacer.h").read_text(encoding="utf-8")
+          real = Path("hotaru/src/chiaki/session_real.c").read_text(encoding="utf-8")
+          assert "FILE_VERSION 2" in config_c and "g_config_file_version < 2" in config_c
+          assert ".smooth_ms = 100" in config_c and "g_config.stream.smooth_ms = 100" in config_c
+          assert "PACER_MARGIN_MS 25.0" in pacer_h and "video_wait_until(due);" in real
+          assert "SDL_GetPerformanceCounter()" in real
+          print("Play audio controls, persisted 100 ms smoothing migration, high-resolution frame pacing and host-test coverage are present.")
           PY
           python3 - <<'PY'
           from pathlib import Path
@@ -209,10 +219,10 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.2.0-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.3.0-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/Play-3.2.0-arm.ipk"
-          ar t "$GITHUB_WORKSPACE/output/Play-3.2.0-arm.ipk" > ar-members.txt
+          ar x "$GITHUB_WORKSPACE/output/Play-3.3.0-arm.ipk"
+          ar t "$GITHUB_WORKSPACE/output/Play-3.3.0-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
           tar -xzf data.tar.gz
@@ -240,22 +250,22 @@ jobs:
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PlayStation", d
-          assert d["version"] == "3.2.0", d
+          assert d["version"] == "3.3.0", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
           print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
           print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
-          sha256sum Play-3.2.0-arm.ipk > Play-3.2.0-arm.ipk.sha256
+          sha256sum Play-3.3.0-arm.ipk > Play-3.3.0-arm.ipk.sha256
           ls -lh *
 
       - name: Upload Play native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: Play-native-webOS-3.2.0
+          name: Play-native-webOS-3.3.0
           path: |
-            output/Play-3.2.0-arm.ipk
-            output/Play-3.2.0-arm.ipk.sha256
+            output/Play-3.3.0-arm.ipk
+            output/Play-3.3.0-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
