@@ -22,7 +22,7 @@ except ImportError as exc:
 
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
 APP_ID = "com.play.tv"
-APP_TITLE = "Play"
+APP_TITLE = "PlayStation"
 APP_VERSION = "3.0.8"
 
 
@@ -38,80 +38,45 @@ def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None
 
 
 def write_icon(root: Path) -> None:
-    """Render Play's native launcher mark: a luminous blue N with an orbit motif."""
-    from PIL import ImageFilter
-
+    """Render a PlayStation-inspired PS monogram for the webOS launcher."""
     assets = root / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     size = 512
 
-    # Deep navy radial background, kept legible against the webOS dark launcher.
-    im = Image.new("RGB", (size, size), (2, 6, 24))
+    # Deep PlayStation blue with a soft radial glow and restrained frame.
+    im = Image.new("RGB", (size, size), (3, 8, 34))
     px = im.load()
     for y in range(size):
         for x in range(size):
-            dx, dy = (x - 250) / 380.0, (y - 230) / 380.0
+            dx, dy = (x - 256) / 360.0, (y - 238) / 360.0
             glow = max(0.0, 1.0 - (dx * dx + dy * dy) ** 0.5)
-            px[x, y] = (
-                int(2 + 4 * glow),
-                int(6 + 24 * glow),
-                int(24 + 106 * glow),
-            )
+            px[x, y] = (int(3 + 4 * glow), int(8 + 30 * glow), int(34 + 128 * glow))
 
-    # Neon orbit and border are blurred first, then composited under the mark.
+    from PIL import ImageFilter
     halo = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     hd = ImageDraw.Draw(halo)
-    for width, color in [(18, (0, 82, 255, 150)), (8, (0, 185, 255, 220)), (3, (115, 239, 255, 240))]:
-        hd.arc((38, 82, 474, 442), start=198, end=338, fill=color, width=width)
-        hd.arc((48, 58, 468, 452), start=18, end=158, fill=color, width=max(2, width - 2))
-    hd.rounded_rectangle((19, 19, 493, 493), radius=112,
-                         outline=(0, 120, 255, 220), width=8)
-    halo_blur = halo.filter(ImageFilter.GaussianBlur(18))
-    im = Image.alpha_composite(im.convert("RGBA"), halo_blur)
+    hd.rounded_rectangle((18, 18, 494, 494), radius=112,
+                         outline=(0, 115, 255, 220), width=8)
+    hd.ellipse((76, 76, 436, 436), outline=(0, 100, 255, 110), width=5)
+    im = Image.alpha_composite(im.convert("RGBA"), halo.filter(ImageFilter.GaussianBlur(18)))
     im = Image.alpha_composite(im, halo)
 
-    # The N is one solid, angular ribbon, not a font glyph.
-    mask = Image.new("L", (size, size), 0)
-    md = ImageDraw.Draw(mask)
-    n_poly = [
-        (118, 118), (202, 118), (374, 318), (374, 118),
-        (430, 118), (430, 394), (345, 394), (174, 194),
-        (174, 394), (118, 394),
-    ]
-    md.polygon(n_poly, fill=255)
-
-    shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    shadow_mask = mask.filter(ImageFilter.GaussianBlur(16))
-    shadow_color = Image.new("RGBA", (size, size), (0, 35, 150, 210))
-    shadow.alpha_composite(Image.composite(shadow_color, Image.new("RGBA", (size, size)), shadow_mask))
-    im = Image.alpha_composite(im, shadow)
-
-    gradient = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    gp = gradient.load()
-    for y in range(118, 395):
-        t = (y - 118) / 276.0
-        # Icy cyan at the top, saturated electric blue at the bottom.
-        c = (int(36 * (1 - t)), int(226 - 118 * t), 255, 255)
-        for x in range(118, 431):
-            gp[x, y] = c
-    ribbon = Image.composite(gradient, Image.new("RGBA", (size, size)), mask)
-    im = Image.alpha_composite(im, ribbon)
-
-    # Crisp cyan rim plus a restrained highlight along the upper diagonal.
-    rim = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    rd = ImageDraw.Draw(rim)
-    rd.line([(118, 118), (202, 118), (374, 318), (374, 118), (430, 118)],
-            fill=(150, 247, 255, 235), width=5, joint="curve")
-    rd.line([(118, 118), (118, 394), (174, 394), (174, 194), (345, 394), (430, 394)],
-            fill=(0, 155, 255, 230), width=5, joint="curve")
-    im = Image.alpha_composite(im, rim)
-
-    # Fine glass-like inner highlight on the N's upper edge.
-    shine = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shine)
-    sd.line([(135, 132), (195, 132), (368, 330)],
-            fill=(255, 255, 255, 100), width=3, joint="curve")
-    im = Image.alpha_composite(im, shine)
+    # The white PS monogram is drawn as vector-like strokes so it remains crisp
+    # at both launcher icon sizes and clearly evokes the PlayStation symbol.
+    mark = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(mark)
+    white = (248, 252, 255, 255)
+    blue = (40, 170, 255, 255)
+    d.rounded_rectangle((150, 88, 226, 340), radius=12, fill=white)
+    d.polygon([(218, 88), (308, 116), (355, 172), (348, 235),
+               (305, 273), (226, 250), (226, 197), (292, 217),
+               (307, 204), (307, 176), (285, 153), (218, 132)], fill=white)
+    d.polygon([(134, 356), (226, 320), (226, 374), (168, 397),
+               (168, 421), (386, 342), (386, 397), (168, 475),
+               (134, 453)], fill=blue)
+    d.line([(226, 340), (226, 390)], fill=white, width=8)
+    mark = mark.filter(ImageFilter.GaussianBlur(0.25))
+    im = Image.alpha_composite(im, mark)
 
     final = im.convert("RGB")
     final.save(assets / "icon.png", optimize=True)
@@ -720,7 +685,7 @@ static bool psn_discovery_merge(void) {
     # Assert the actual package identity and the key branded strings before CI builds.
     final_info = json.loads(info_path.read_text(encoding="utf-8"))
     assert final_info["id"] == APP_ID and final_info["title"] == APP_TITLE
-    assert "Play" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
+    assert "PlayStation" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
     assert "Conectar Agora" in (root / "src/ui/home.c").read_text(encoding="utf-8")
     assert "Minha Conta PSN" in (root / "src/ui/home_settings.c").read_text(encoding="utf-8")
     app_source = (root / "src/app.c").read_text(encoding="utf-8")
