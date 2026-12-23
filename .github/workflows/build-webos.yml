@@ -93,7 +93,7 @@ jobs:
           p = Path("hotaru/appinfo.json")
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
-          assert d["title"] == "Play", d
+          assert d["title"] == "PlayStation", d
           assert d["version"] == "3.0.8", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
@@ -224,7 +224,7 @@ jobs:
           d = json.loads(Path("appinfo.json").read_text(encoding="utf-8"))
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
-          assert d["title"] == "Play", d
+          assert d["title"] == "PlayStation", d
           assert d["version"] == "3.0.8", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
