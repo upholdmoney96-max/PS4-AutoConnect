@@ -665,6 +665,9 @@ static bool psn_discovery_merge(void) {
 
     splash_path = root / "src/ui/splash.c"
     splash_text = splash_path.read_text(encoding="utf-8").replace("HOTARU_SPLASH_MS", "NOVAPLAY_SPLASH_MS")
+    splash_text = splash_text.replace('"Hotaru"', '"PlayStation"')
+    if '"PlayStation"' not in splash_text:
+        raise RuntimeError("PlayStation splash title was not applied")
     splash_path.write_text(splash_text, encoding="utf-8")
 
     app_path = root / "src/app.c"
