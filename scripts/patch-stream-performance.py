@@ -46,9 +46,19 @@ def main() -> None:
     source = config.read_text(encoding="utf-8")
     old_default = ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 15000, .hdr = false }"
     new_default = ".stream = { .codec = CODEC_H265, .width = 1920, .height = 1080, .fps = 60, .bitrate_kbps = 20000, .hdr = false }"
-    if source.count(old_default) != 1:
-        raise RuntimeError("config.c: stock stream default anchor changed")
-    source = source.replace(old_default, new_default, 1)
+    # patch-audio-controls.py already promotes the stock preset to 20 Mbps.
+    # Accept that value as well as the pristine 15 Mbps base so the two patches compose.
+    old_count = source.count(old_default)
+    new_count = source.count(new_default)
+    if old_count == 1 and new_count == 0:
+        source = source.replace(old_default, new_default, 1)
+    elif old_count == 0 and new_count == 1:
+        pass
+    else:
+        raise RuntimeError(
+            f"config.c: expected exactly one stock 1080p60 preset at 15 or 20 Mbps; "
+            f"found 15 Mbps={old_count}, 20 Mbps={new_count}"
+        )
 
     old_validate = "    if (s->fps != 30 && s->fps != 60) s->fps = g_defaults.stream.fps;\n"
     new_validate = (
