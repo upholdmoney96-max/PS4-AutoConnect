@@ -23,7 +23,7 @@ except ImportError as exc:
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
 APP_ID = "com.play.tv"
 APP_TITLE = "Play"
-APP_VERSION = "3.0.6"
+APP_VERSION = "3.0.7"
 
 
 def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
@@ -132,7 +132,8 @@ def main() -> None:
         raise SystemExit("usage: patch-play-hotaru.py <hotaru-checkout>")
     root = Path(sys.argv[1]).resolve()
     required = [root / "appinfo.json", root / "CMakeLists.txt", root / "src/app.c",
-                root / "src/ui/home.c", root / "LICENSE", root / "THIRD_PARTY_NOTICES.md"]
+                root / "src/chiaki/session_real.c", root / "src/ui/home.c",
+                root / "src/ui/register.c", root / "LICENSE", root / "THIRD_PARTY_NOTICES.md"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("Not a complete Hotaru checkout: " + ", ".join(missing))
@@ -160,13 +161,13 @@ def main() -> None:
         "In rest mode: Start Remote Play wakes it up": "Em repouso: Conectar Agora ativa o console",
         "Not on this network: plays over PSN": "Fora da rede local: conecta pela PSN",
         "Not found on this network": "Não encontrado nesta rede",
-        "Paired with a PIN, also on your PSN account": "Encontrado na rede e associado à sua conta PSN",
-        "Paired with a PIN on this network": "Vinculado pela rede local",
+        "Paired with a PIN, also on your PSN account": "Conectado à rede local e à sua conta PSN",
+        "Paired with a PIN on this network": "Disponível na rede local",
         "On your PSN account: plays over the internet": "Na sua conta PSN: acesso pela internet",
         "VIA PSN": "PELA PSN",
         "NEW CONSOLE": "LOCALIZAR CONSOLE",
         "Add a console": "Localizar Console",
-        "Pair a PS5 or PS4 with its PIN, or sign in to PSN": "Encontre seu console na rede ou entre na sua Conta PSN",
+        "Pair a PS5 or PS4 with its PIN, or sign in to PSN": "Entre na sua conta PSN para localizar seu console",
         "Start Remote Play": "Conectar Agora",
         "Stream quality": "Qualidade da transmissão",
         "Smooth playback": "Suavização",
@@ -191,10 +192,10 @@ def main() -> None:
         "Reaching the console": "Localizando o console",
         "Local connection failed, trying over PSN": "Falha na rede local. Tentando pela PSN",
         "Not on this network, trying over PSN": "Fora da rede local. Tentando pela PSN",
-        "PIN or PSN account": "PIN ou conta PSN",
+        "PIN or PSN account": "Conta PSN",
         "Local network and PSN": "Rede local e PSN",
         "Local network": "Rede local",
-        "PIN pairing": "Vinculação por PIN",
+        "PIN pairing": "Conexão local",
         "Over PSN": "Pela PSN",
         "Through your PSN account, from anywhere": "Pela sua conta PSN, de qualquer lugar",
         "Wake up": "Ativar console",
@@ -203,8 +204,8 @@ def main() -> None:
         "Removes its pairing from this TV": "Remove o vínculo desta TV",
         "   Wake-up sent": "   Comando de ativação enviado",
         "Forget %s?": "Remover %s?",
-        "Its PIN pairing and its PSN entry leave this TV. Add it again to play it here.": "O vínculo por PIN e o registro PSN serão removidos desta TV.",
-        "Its pairing keys leave this TV. Pair it again with its PIN to play it here.": "As chaves de vínculo serão removidas. Faça o vínculo novamente para jogar nesta TV.",
+        "Its PIN pairing and its PSN entry leave this TV. Add it again to play it here.": "O console será removido desta TV.",
+        "Its pairing keys leave this TV. Pair it again with its PIN to play it here.": "A conexão local deste console será removida desta TV.",
         "It leaves Home. Settings > PSN account > Refresh consoles brings it back.": "Ele sai da tela inicial. Use Minha Conta PSN > Atualizar consoles para adicioná-lo novamente.",
         "Forget": "Remover",
         "No controller": "Nenhum controle",
@@ -275,11 +276,11 @@ def main() -> None:
         "No network": "Sem rede",
         "Disconnect before signing out": "Desconecte antes de sair da conta",
         "Sign out of %s?": "Sair de %s?",
-        "The consoles found through %s leave Home. Consoles paired with a PIN keep their keys.": "Os consoles encontrados por %s serão removidos da tela inicial. Vínculos por PIN serão mantidos.",
+        "The consoles found through %s leave Home. Consoles paired with a PIN keep their keys.": "Os consoles encontrados por %s serão removidos da tela inicial. Os registros locais existentes serão mantidos.",
         "Sign out": "Sair",
         "Refresh consoles": "Atualizar consoles",
         "Lists this account's consoles again": "Procura novamente os consoles desta conta",
-        "Keeps the consoles paired with a PIN": "Mantém os consoles vinculados por PIN",
+        "Keeps the consoles paired with a PIN": "Mantém os registros locais existentes",
         "Sign in again": "Entrar novamente",
         "Sign in on your phone to use this account": "Entre pelo celular para usar esta conta",
         "Versions, network, diagnostics": "Versão, rede e diagnósticos",
@@ -297,10 +298,10 @@ def main() -> None:
         "Ready": "Pronto",
         "SETTINGS  >  SYSTEM  >  REMOTE PLAY": "CONFIGURAÇÕES  >  SISTEMA  >  USO REMOTO",
         "Link Device": "Vincular dispositivo",
-        "On your console: the PIN this TV asks for": "No console: o PIN solicitado por esta TV",
+        "On your console: the PIN this TV asks for": "Entre na sua Conta PSN para localizar o console",
         "Pick how this TV reaches it. Add it both ways and it stays one console, with the local network tried first.": "Escolha como a TV se conecta. A rede local é priorizada e a PSN fica disponível para acesso remoto.",
         "LOCAL NETWORK": "REDE LOCAL",
-        "With the console's PIN": "Com o PIN do console",
+        "With the console's PIN": "Método não disponível",
         "On this network. The quickest way in, and it can wake the console up.": "Na rede local. É o caminho mais rápido e permite ativar o console.",
         "ANYWHERE": "PELA INTERNET",
         "With your PSN account": "Com sua Conta PSN",
@@ -325,8 +326,8 @@ def main() -> None:
         "On the console: Settings > Network > Connection status.": "No console: Configurações > Rede > Status da conexão.",
         "Where is it on your network?": "Onde está o console na rede?",
         "The pad types it, so do the remote's number keys": "Use o controle ou as teclas numéricas do controle remoto",
-        "Enter the PIN it shows": "Digite o PIN exibido no console",
-        "On the console: Settings > System > Remote Play > Link Device. The PIN stays valid for 5 minutes.": "No console: Configurações > Sistema > Uso remoto > Vincular dispositivo. O PIN vale por 5 minutos.",
+        "Enter the PIN it shows": "Entre na sua Conta PSN para localizar o console",
+        "On the console: Settings > System > Remote Play > Link Device. The PIN stays valid for 5 minutes.": "Use sua Conta PSN para localizar e conectar o console.",
         "Pair": "Vincular",
         "Keep the Link Device screen open on the console. This takes a few seconds.": "Mantenha a tela Vincular dispositivo aberta no console. Isso leva alguns segundos.",
         "Signing in": "Entrando",
@@ -343,7 +344,7 @@ def main() -> None:
         "Link": "Vincular",
         "Scan with your phone's camera": "Leia com a câmera do celular",
         "Done": "Concluído",
-        "Also paired with its PIN: one console, both routes": "Também vinculado por PIN: um console, duas rotas",
+        "Also paired with its PIN: one console, both routes": "Também disponível na rede local: um console, duas rotas",
         "Plays over PSN, from anywhere": "Jogue pela PSN de qualquer lugar",
         "%d console%s on your account": "%d console%s na sua conta",
         "No consoles on your account": "Nenhum console nesta conta",
@@ -355,7 +356,7 @@ def main() -> None:
         "That is not an account ID: it is 12 characters of base64, like ": "ID inválido: use 12 caracteres em Base64, como ",
         "ADD A CONSOLE": "LOCALIZAR CONSOLE",
         "ADD A PSN ACCOUNT": "CONECTAR CONTA PSN",
-        "Add a console: PIN or PSN account": "Localizar console: PIN ou Conta PSN",
+        "Add a console: PIN or PSN account": "Conectar à PSN para localizar o console",
     }
     stream = {
         "Back to the game": "Voltar ao jogo",
@@ -401,21 +402,115 @@ def main() -> None:
     # A LAN discovery result is only an identity/address, not a Remote Play pairing.
     # After PSN login, attach the account's PSN device UID to the uniquely matching
     # locally discovered console. The session then uses PSN credentials (no PIN).
+    # PSN's attached-device endpoint can omit the account's primary PS4. Restore the
+    # fallback used by the earlier working native build, but only after a successful list call.
+    replace_source_once(root, "src/chiaki/session_real.c",
+        "    int n = 0;\n    bool failed = false;\n",
+        "    int n = 0;\n    bool failed = false;\n    bool any_list_succeeded = false;\n")
+    replace_source_once(root, "src/chiaki/session_real.c",
+        "        for (size_t i = 0; i < count && n < SESSION_PSN_DEVICES_MAX; i++) {\n",
+        "        any_list_succeeded = true;\n"
+        "        for (size_t i = 0; i < count && n < SESSION_PSN_DEVICES_MAX; i++) {\n")
+    replace_source_once(root, "src/chiaki/session_real.c",
+        "    free(job);\n    ev.device_count = n;",
+        "    bool have_ps4 = false;\n"
+        "    for (int i = 0; i < n; i++) if (!ev.devices[i].ps5) have_ps4 = true;\n"
+        "    if (any_list_succeeded && !have_ps4 && n < SESSION_PSN_DEVICES_MAX) {\n"
+        "        snprintf(ev.devices[n].name, sizeof(ev.devices[n].name), \"PS4 principal\");\n"
+        "        memset(ev.devices[n].uid, 0, sizeof(ev.devices[n].uid));\n"
+        "        ev.devices[n].ps5 = false;\n"
+        "        n++;\n"
+        "        log_msg(\"psn: using the Android-compatible PS4 primary-console route\");\n"
+        "    }\n"
+        "    free(job);\n    ev.device_count = n;")
+
+    # Keep synthetic primary-PS4 identity stable across Refresh consoles. If LAN
+    # discovery has exactly one PS4, attach its address/MAC; otherwise retain PSN access.
     replace_source_once(root, "src/app.c",
-        'static bool has_lan(const config_host_t *c) { return c->addr[0] != \'\\0\'; }\n',
-        'static bool has_lan(const config_host_t *c) { return c->addr[0] != \'\\0\'; }\n'
-        'static bool bytes_set(const uint8_t *p, size_t n) {\n'
-        '    for (size_t i = 0; i < n; i++) if (p[i]) return true;\n'
-        '    return false;\n'
-        '}\n'
-        'static bool has_pairing_keys(const config_host_t *c) {\n'
-        '    return bytes_set(c->rp_regist_key, sizeof(c->rp_regist_key)) &&\n'
-        '           bytes_set(c->rp_key, sizeof(c->rp_key));\n'
-        '}\n')
+        "        const session_psn_device_t *d = &ev->devices[i];\n        config_host_t h;",
+        "        const session_psn_device_t *d = &ev->devices[i];\n"
+        "        bool synthetic_ps4 = !d->ps5 && !memcmp(d->uid, (uint8_t[32]){0}, 32) &&\n"
+        "                             !strcmp(d->name, \"PS4 principal\");\n"
+        "        int primary_existing = -1;\n"
+        "        if (synthetic_ps4) {\n"
+        "            for (int j = 0; j < config_host_count(); j++) {\n"
+        "                const config_host_t *old = config_host(j);\n"
+        "                if (old->via_psn && !old->is_ps5 && !uid_set(old->psn_uid) &&\n"
+        "                    !memcmp(old->psn_account_id, ev->account_id, sizeof(old->psn_account_id))) {\n"
+        "                    primary_existing = j;\n"
+        "                    break;\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        "        int local_ps4 = -1, local_ps4_count = 0;\n"
+        "        if (synthetic_ps4) {\n"
+        "            for (int j = 0; j < g_disc.n; j++) {\n"
+        "                if (!g_disc.list[j].ps5) { local_ps4 = j; local_ps4_count++; }\n"
+        "            }\n"
+        "        }\n"
+        "        char ps4_name[64] = \"PS4 principal\";\n"
+        "        config_host_t h;")
     replace_source_once(root, "src/app.c",
-        '        h->route = !lan || (psn && psn->prefer_psn) ? ROUTE_PSN : ROUTE_LAN; /* the PIN pairing first */',
-        '        h->route = !lan || (psn && (psn->prefer_psn || !has_pairing_keys(lan)))\n'
-        '                       ? ROUTE_PSN : ROUTE_LAN; /* PSN when discovery has no local pairing keys */')
+        "        snprintf(h.nickname, sizeof(h.nickname), \"%s\", d->name);\n"
+        "        h.is_ps5 = d->ps5;",
+        "        snprintf(h.nickname, sizeof(h.nickname), \"%s\", synthetic_ps4 ? ps4_name : d->name);\n"
+        "        if (synthetic_ps4) {\n"
+        "            const config_host_t *old = primary_existing >= 0 ? config_host(primary_existing) : NULL;\n"
+        "            if (old) {\n"
+        "                if (old->nickname[0]) snprintf(h.nickname, sizeof(h.nickname), \"%s\", old->nickname);\n"
+        "                if (old->addr[0]) snprintf(h.addr, sizeof(h.addr), \"%s\", old->addr);\n"
+        "                memcpy(h.server_mac, old->server_mac, sizeof(h.server_mac));\n"
+        "            }\n"
+        "            if (local_ps4_count == 1) {\n"
+        "                const session_found_t *f = &g_disc.list[local_ps4];\n"
+        "                if (!old && f->name[0]) snprintf(h.nickname, sizeof(h.nickname), \"%s\", f->name);\n"
+        "                snprintf(h.addr, sizeof(h.addr), \"%s\", f->addr);\n"
+        "                uint8_t mac[6];\n"
+        "                if (discovery_copy_mac(f->host_id, mac)) memcpy(h.server_mac, mac, sizeof(mac));\n"
+        "            }\n"
+        "            if (!h.addr[0]) snprintf(h.addr, sizeof(h.addr), \"%s\", \"psn:primary-ps4\");\n"
+        "        }\n"
+        "        h.is_ps5 = d->ps5;")
+    replace_source_once(root, "src/app.c",
+        "        int idx = config_host_find(&h);\n        bool ok;",
+        "        int idx = primary_existing >= 0 ? primary_existing : config_host_find(&h);\n"
+        "        bool ok;")
+    replace_source_once(root, "src/app.c",
+        "            config_host_t cur = *config_host(idx); /* keep keys/address already stored for this uid */\n"
+        "            snprintf(cur.nickname, sizeof(cur.nickname), \"%s\", d->name);",
+        "            config_host_t cur = *config_host(idx); /* keep existing keys and local identity */\n"
+        "            snprintf(cur.nickname, sizeof(cur.nickname), \"%s\", h.nickname);\n"
+        "            if (synthetic_ps4) {\n"
+        "                snprintf(cur.addr, sizeof(cur.addr), \"%s\", h.addr);\n"
+        "                memcpy(cur.server_mac, h.server_mac, sizeof(cur.server_mac));\n"
+        "            }")
+    replace_source_once(root, "src/app.c",
+        "static bool has_lan(const config_host_t *c) { return c->addr[0] != '\\0'; }\n"
+        "static bool has_psn(const config_host_t *c) { return c->via_psn && (uid_set(c->psn_uid) || !c->addr[0]); }\n",
+        "static bool has_lan(const config_host_t *c) {\n"
+        "    return strcmp(c->addr, \"psn:primary-ps4\") != 0 && c->addr[0] != '\\0';\n"
+        "}\n"
+        "static bool has_psn(const config_host_t *c) {\n"
+        "    return c->via_psn && (!c->is_ps5 || uid_set(c->psn_uid));\n"
+        "}\n"
+        "static bool bytes_set(const uint8_t *p, size_t n) {\n"
+        "    for (size_t i = 0; i < n; i++) if (p[i]) return true;\n"
+        "    return false;\n"
+        "}\n"
+        "static bool has_pairing_keys(const config_host_t *c) {\n"
+        "    return bytes_set(c->rp_regist_key, sizeof(c->rp_regist_key)) &&\n"
+        "           bytes_set(c->rp_key, sizeof(c->rp_key));\n"
+        "}\n")
+    replace_source_once(root, "src/app.c",
+        "        h->route = !lan || (psn && psn->prefer_psn) ? ROUTE_PSN : ROUTE_LAN; /* the PIN pairing first */",
+        "        h->route = !lan || (psn && (psn->prefer_psn || !has_pairing_keys(lan)))\n"
+        "                       ? ROUTE_PSN : ROUTE_LAN; /* PSN when no local pairing keys exist */")
+
+    # New console registration is PSN-only. The separate login-PIN event used by a
+    # console during session authentication remains supported and is not a pairing option.
+    replace_source_once(root, "src/ui/register.c",
+        "void ui_register_open(void) { register_open_at(REG_METHOD); }",
+        "void ui_register_open(void) { register_open_at(REG_PSN); }")
 
     replace_source_once(root, "src/app.c",
         'static void host_states(void) { (void)host_states_changed(); }\n',
@@ -628,7 +723,13 @@ static bool psn_discovery_merge(void) {
     assert "Play" in (root / "src/ui/splash.c").read_text(encoding="utf-8")
     assert "Conectar Agora" in (root / "src/ui/home.c").read_text(encoding="utf-8")
     assert "Minha Conta PSN" in (root / "src/ui/home_settings.c").read_text(encoding="utf-8")
-    assert "psn_discovery_merge" in (root / "src/app.c").read_text(encoding="utf-8")
+    app_source = (root / "src/app.c").read_text(encoding="utf-8")
+    session_source = (root / "src/chiaki/session_real.c").read_text(encoding="utf-8")
+    register_source = (root / "src/ui/register.c").read_text(encoding="utf-8")
+    assert "psn_discovery_merge" in app_source
+    assert "PS4 principal" in app_source and "any_list_succeeded" in session_source
+    assert "void ui_register_open(void) { register_open_at(REG_PSN); }" in register_source
+    assert "void ui_register_open(void) { register_open_at(REG_METHOD); }" not in register_source
     assert (root / "LICENSE").is_file() and (root / "THIRD_PARTY_NOTICES.md").is_file()
     print(f"Play patch applied to Hotaru {HOTARU_SHA}: {APP_ID} {APP_VERSION}")
 
