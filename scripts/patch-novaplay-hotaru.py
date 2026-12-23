@@ -348,7 +348,7 @@ def main() -> None:
         "Cancel": "Cancelar",
     }
     splash = {
-        "Hotaru": "Play",
+        "Hotaru": "PlayStation",
         "PlayStation Remote Play": "Remote Play para PS4 e PS5",
         "Starting up": "Iniciando",
     }
