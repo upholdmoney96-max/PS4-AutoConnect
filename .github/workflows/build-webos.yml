@@ -189,8 +189,7 @@ jobs:
           packages=(dist/*.ipk)
           if [ "${#packages[@]}" -ne 1 ]; then
             echo "Expected exactly one IPK, found ${#packages[@]}"
-            printf '%s
-' "${packages[@]}"
+            printf '%s\n' "${packages[@]}"
             exit 1
           fi
           ipk="${packages[0]}"
