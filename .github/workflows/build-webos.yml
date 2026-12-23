@@ -6,7 +6,8 @@ on:
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
-      - "scripts/patch-performance.py"\n      - "scripts/patch-stream-performance.py"
+      - "scripts/patch-performance.py"
+      - "scripts/patch-stream-performance.py"
       - ".github/workflows/build-webos.yml"
       - "README.md"
   workflow_dispatch:
@@ -74,10 +75,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py
+          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py scripts/patch-stream-performance.py
           python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
-          python3 scripts/patch-performance.py hotaru\n          python3 scripts/patch-stream-performance.py hotaru\n          python3 scripts/patch-stream-performance.py hotaru
+          python3 scripts/patch-performance.py hotaru
+          python3 scripts/patch-stream-performance.py hotaru
           python3 - <<'PY'
           from pathlib import Path
           app = Path("hotaru/src/app.c").read_text(encoding="utf-8")
@@ -118,7 +120,8 @@ jobs:
           assert 'void ui_register_open(void) { register_open_at(REG_METHOD); }' not in register
           assert "Pair a PS5 or PS4 with its PIN, or sign in to PSN" not in home
           assert "PIN or PSN account" not in home
-          assert "#define VIDEO_SLOTS   24" in session, "Video queue must be bounded for low latency"\n          assert "queued_before >= 4" in session and "ndl_video_buffered()" in session, "NDL render queue backpressure missing"
+          assert "#define VIDEO_SLOTS   24" in session, "Video queue must be bounded for low latency"
+          assert "queued_before >= 4" in session and "ndl_video_buffered()" in session, "NDL render queue backpressure missing"
           assert "motion_to(t->tile, MO_GROW, s - TILE_S, ms, 0, motion_spring);" in home
           print("Verified PS4-primary PSN fallback, PSN-only Add flow, panel animation and bounded NDL video pipeline.")
           PY
@@ -147,7 +150,8 @@ jobs:
           if [ ! -x "$SDK/bin/$ARES/ares-package" ]; then
             archive="$SDK/$ARES.tar.gz"
             curl -fL --retry 3 --retry-delay 2 "$ARES_URL" -o "$archive"
-            printf '%s  %s\n' "$ARES_SHA256" "$archive" | sha256sum -c -
+            printf '%s  %s
+' "$ARES_SHA256" "$archive" | sha256sum -c -
             tar -xzf "$archive" -C "$SDK/bin"
             rm -f "$archive"
           fi
@@ -186,7 +190,8 @@ jobs:
           packages=(dist/*.ipk)
           if [ "${#packages[@]}" -ne 1 ]; then
             echo "Expected exactly one IPK, found ${#packages[@]}"
-            printf '%s\n' "${packages[@]}"
+            printf '%s
+' "${packages[@]}"
             exit 1
           fi
           ipk="${packages[0]}"
