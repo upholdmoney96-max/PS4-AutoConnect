@@ -150,7 +150,7 @@ def main() -> None:
         "    session_stats_t st;\n"
         "    if (session_stats(&st)) snprintf(rate, sizeof(rate), BULLET \"%.1f Mbps\" BULLET \"%.0f fps\", st.mbps, st.fps);\n"
         "    else snprintf(rate, sizeof(rate), BULLET \"-- Mbps\" BULLET \"-- fps\");\n"
-        "    lv_label_set_text_fmt(g.time, \"Streaming\" BULLET \"%02u:%02u:%02u%s\", (unsigned)(s / 3600), (unsigned)(s / 60 % 60),\n"
+        "    lv_label_set_text_fmt(g.time, \"Transmitindo\" BULLET \"%02u:%02u:%02u%s\", (unsigned)(s / 3600), (unsigned)(s / 60 % 60),\n"
         "                          (unsigned)(s % 60), rate);\n"
         "}\n",
         "static void tick_cb(lv_timer_t *t) {\n"
