@@ -2,11 +2,11 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
-      - "scripts/patch-performance.py"
+      - "scripts/patch-performance.py"\n      - "scripts/patch-stream-performance.py"
       - ".github/workflows/build-webos.yml"
       - "README.md"
   workflow_dispatch:
@@ -77,7 +77,7 @@ jobs:
           python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py
           python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
-          python3 scripts/patch-performance.py hotaru
+          python3 scripts/patch-performance.py hotaru\n          python3 scripts/patch-stream-performance.py hotaru\n          python3 scripts/patch-stream-performance.py hotaru
           python3 - <<'PY'
           from pathlib import Path
           app = Path("hotaru/src/app.c").read_text(encoding="utf-8")
@@ -92,7 +92,7 @@ jobs:
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "Play", d
-          assert d["version"] == "3.0.7", d
+          assert d["version"] == "3.0.8", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
           python3 - <<'PY'
@@ -118,9 +118,9 @@ jobs:
           assert 'void ui_register_open(void) { register_open_at(REG_METHOD); }' not in register
           assert "Pair a PS5 or PS4 with its PIN, or sign in to PSN" not in home
           assert "PIN or PSN account" not in home
-          assert "#define VIDEO_SLOTS   48" in session, "Streaming queue must remain unchanged"
+          assert "#define VIDEO_SLOTS   24" in session, "Video queue must be bounded for low latency"\n          assert "queued_before >= 4" in session and "ndl_video_buffered()" in session, "NDL render queue backpressure missing"
           assert "motion_to(t->tile, MO_GROW, s - TILE_S, ms, 0, motion_spring);" in home
-          print("Verified PS4-primary PSN fallback, PSN-only Add flow, panel animation and unchanged streaming queue.")
+          print("Verified PS4-primary PSN fallback, PSN-only Add flow, panel animation and bounded NDL video pipeline.")
           PY
 
       - name: Install official webOS SDK for Linux ARM64
@@ -191,7 +191,7 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.0.7-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.0.8-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
           ar x "$GITHUB_WORKSPACE/output/Play-3.0.7-arm.ipk"
           ar t "$GITHUB_WORKSPACE/output/Play-3.0.7-arm.ipk" > ar-members.txt
@@ -222,7 +222,7 @@ jobs:
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "Play", d
-          assert d["version"] == "3.0.7", d
+          assert d["version"] == "3.0.8", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
           print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
@@ -235,7 +235,7 @@ jobs:
       - name: Upload Play native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: Play-native-webOS-3.0.7
+          name: Play-native-webOS-3.0.8
           path: |
             output/Play-3.0.7-arm.ipk
             output/Play-3.0.7-arm.ipk.sha256
