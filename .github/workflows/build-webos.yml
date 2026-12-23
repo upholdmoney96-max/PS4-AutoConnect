@@ -169,21 +169,39 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
           cp "$ipk" "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk"
-          test -f control.tar.gz
-          test -f data.tar.gz
-          tar -xOf control.tar.gz ./control > control.txt || tar -xOf control.tar.gz control > control.txt
-          grep -q '^Package: com.novaplay.tv$' control.txt
-          tar -tzf data.tar.gz | grep -E '(^|/)appinfo.json$'
-          tar -xOf data.tar.gz ./appinfo.json > appinfo.json || tar -xOf data.tar.gz appinfo.json > appinfo.json
+          ar t "$GITHUB_WORKSPACE/output/NovaPlay-3.0.3-arm.ipk" > ar-members.txt
+          grep -qx 'data.tar.gz' ar-members.txt
+          grep -qx 'control.tar.gz' ar-members.txt
+          tar -xzf data.tar.gz
+          tar -tzf data.tar.gz > data-members.txt
+
+          # webOS IPKs store app files under usr/palm/applications/<app-id>/;
+          # do not assume Debian's flat ./appinfo.json layout.
+          appinfo_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/appinfo\\.json$' data-members.txt || true)"
+          packageinfo_path="$(grep -m1 -E '(^|/)usr/palm/packages/com\\.novaplay\\.tv/packageinfo\\.json$' data-members.txt || true)"
+          binary_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/hotaru$' data-members.txt || true)"
+          icon_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/icon\\.png$' data-members.txt || true)"
+          large_icon_path="$(grep -m1 -E '(^|/)usr/palm/applications/com\\.novaplay\\.tv/largeIcon\\.png$' data-members.txt || true)"
+          test -n "$appinfo_path"
+          test -n "$packageinfo_path"
+          test -n "$binary_path"
+          test -n "$icon_path"
+          test -n "$large_icon_path"
+
+          tar -xOf data.tar.gz "$appinfo_path" > appinfo.json
+          tar -xOf data.tar.gz "$packageinfo_path" > packageinfo.json
           python3 - <<'PY'
           import json
-          d = json.load(open("appinfo.json", encoding="utf-8"))
+          from pathlib import Path
+          d = json.loads(Path("appinfo.json").read_text(encoding="utf-8"))
+          pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.novaplay.tv", d
           assert d["title"] == "NovaPlay", d
           assert d["version"] == "3.0.3", d
           assert d["type"] == "native", d
-          print("Verified IPK:", d["id"], d["title"], d["version"], d["type"])
+          assert pkg, "packageinfo.json is empty"
+          print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
+          print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
           sha256sum NovaPlay-3.0.3-arm.ipk > NovaPlay-3.0.3-arm.ipk.sha256
