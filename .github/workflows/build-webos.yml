@@ -2,7 +2,7 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.1.0, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.1.0]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.1.0]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
@@ -124,7 +124,7 @@ jobs:
           assert "queued_before" not in session and "ndl_push_video(data, len, 0);" in session, "Unexpected extra per-frame wait"
           assert "motion_to(t->tile, MO_GROW, s - TILE_S, ms, 0, motion_spring);" in home
           settings = Path("hotaru/src/ui/home_settings.c").read_text(encoding="utf-8")
-          focus = settings.split("void home_settings_focus(int panel, int row) {", 1)[1].split("\\n}", 1)[0]
+          focus = settings.split("void home_settings_focus(int panel, int row) {", 1)[1].split("\n}", 1)[0]
           assert "for (int p = 0; p < SET__N" not in focus and "g.rows[panel][i]" in focus
           assert '{ "High quality", 1920, 1080, 60, 20000 },' in settings
           assert '{ "High quality", 1920, 1080, 60, 30000 },' not in settings
