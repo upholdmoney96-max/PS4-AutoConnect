@@ -134,6 +134,11 @@ def main() -> None:
     # general product-copy patch. Assert that those Portuguese strings remain
     # present; do not patch them a second time or alter the neutral audio defaults.
     settings = root / "src/ui/home_settings.c"
+    replace_once(
+        settings,
+        "Stereo PCM 48 kHz. Master volume is controlled by the TV.",
+        "PCM estéreo 48 kHz. O volume principal é controlado pela TV.",
+    )
     audio_source = settings.read_text(encoding="utf-8")
     for expected in [
         '"Perfil de som"', '"Graves"', '"Agudos"', '"Volume do aplicativo"',
