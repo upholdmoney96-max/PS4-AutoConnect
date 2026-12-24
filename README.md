@@ -15,14 +15,14 @@ O **PlayStation** é um cliente Remote Play nativo para TVs LG webOS, derivado d
 
 O PS4 transmite em até 1080p no Remote Play; a TV pode ampliar a imagem para o painel 4K. O perfil equilibrado do app usa 1080p/60, H.264 e 15 Mbps. Há um perfil de maior banda de 20 Mbps. O PS4 usa H.264; não se força H.265/HDR em um console que não fornece esse formato.
 
-A versão 3.6.0 limita a fila FIFO de vídeo a 24 buffers (aproximadamente 400 ms a 60 fps), mantendo a ordem de chegada e o mecanismo de referências do decoder. O diagnóstico mostra a ocupação dessa fila para identificar quando o processamento de vídeo está ficando para trás. O limite reduz o máximo de atraso que pode acumular quando o consumidor fica sobrecarregado; não aumenta a taxa de frames produzida pelo jogo e não substitui uma medição na TV.
+A versão 3.8.0 mantém a fila FIFO de vídeo limitada a 24 buffers, preserva a ordem e prioriza o trabalhador que alimenta o decodificador. O padrão de suavização passa de 100 ms para 50 ms: reduz atraso extra em rede cabeada sem eliminar totalmente a margem contra pequenas oscilações. A atualização migra apenas o antigo padrão automático de 100 ms; escolhas explícitas de 0, 150 ou 200 ms são preservadas. O diagnóstico mostra a ocupação da fila e o tempo de envio ao NDL. Isso reduz trabalho de espera e atraso configurado, mas não cria frames que o jogo não renderizou nem prova desempenho em uma TV física.
 
 ## Compilação e instalação
 
 A compilação oficial é executada pelo GitHub Actions em um runner Linux ARM64 com o SDK nativo do webOS. Ao finalizar:
 1. Abra a execução em **Actions**.
-2. Baixe o artefato `Play-native-webOS-3.6.0`.
-3. Instale o arquivo `Play-3.6.0-arm.ipk` usando o webOS Dev Manager ou `ares-install`.
+2. Baixe o artefato `PS-native-webOS-3.8.0`.
+3. Instale o arquivo `PS-3.8.0-arm.ipk` usando o webOS Dev Manager ou `ares-install`.
 
 A TV precisa estar com Developer Mode ativo e a conexão de instalação configurada no computador. O IPK mantém o app ID `com.play.tv` para atualizar o mesmo aplicativo.
 
