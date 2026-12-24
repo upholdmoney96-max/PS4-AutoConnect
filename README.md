@@ -37,3 +37,10 @@ O Remote Play não é uma captura 4K do PS4. O cliente não cria frames que o jo
 O projeto usa os mecanismos de autenticação da PlayStation Network implementados no Chiaki. Não contorna autenticação, não adivinha códigos de pareamento e não extrai credenciais privadas do console. Trate tokens PSN, arquivos de configuração e chaves de registro como segredos; não os publique.
 
 O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respectivas licenças e avisos de terceiros. Consulte os arquivos `LICENSE` e `THIRD_PARTY_NOTICES.md` no código-fonte antes de redistribuir modificações.
+
+## Play 3.8.3 — Network receive path
+
+- Isolated high-frequency stream statistics from the app/event mutex to reduce contention in the video receive callback.
+- Record and surface the effective kernel-reported UDP `SO_RCVBUF` value and report when the TV kernel caps the requested buffer.
+- Preserve the existing 4 MiB receive-buffer request, 5% packet-loss policy, FEC recovery, IDR requests, automatic profile downgrade, PSN authentication and LAN discovery.
+- This release requires real gameplay validation on the target LG webOS TV; build and host regression results do not establish a measured FPS or latency gain.
