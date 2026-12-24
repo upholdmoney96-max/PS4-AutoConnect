@@ -40,7 +40,7 @@ def main() -> None:
         '    expect(!config_load() && config_host_count() == 0 && config_psn_count() == 0,\n'
         '           "no config file: defaults, no consoles, no PSN account");',
         '    expect(!config_load() && config_host_count() == 0 && config_psn_count() == 0 &&\n'
-        '               config_get()->stream.smooth_ms == 100 && config_get()->audio.bass_db == 0 &&\n'
+        '               config_get()->stream.smooth_ms == 50 && config_get()->audio.bass_db == 0 &&\n'
         '               config_get()->audio.treble_db == 0 && config_get()->audio.volume_pct == 100,\n'
         '           "no config file: Play defaults, no consoles, no PSN account");',
         "default settings",
