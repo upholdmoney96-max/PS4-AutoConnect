@@ -137,8 +137,7 @@ jobs:
           assert "FILE_VERSION 3" in config_c and "g_config_file_version < 3" in config_c
           assert ".smooth_ms = 50" in config_c and "g_config.stream.smooth_ms = 50" in config_c
           assert "PACER_MARGIN_MS 25.0" in pacer_h and "video_wait_until(due);" in real
-          menu_source = stream_menu.read_text(encoding="utf-8")
-          assert "static const int g_smooth_ms[] = { 0, 50, 100, 150, 200 };" in menu_source
+          assert "static const int g_smooth_ms[] = { 0, 50, 100, 150, 200 };" in stream_menu
           feeder = Path("hotaru/src/media/feeder.c").read_text(encoding="utf-8")
           assert "SDL_SetThreadPriority(SDL_THREAD_PRIORITY_HIGH)" in feeder
           assert "video_priority = name && !strcmp(name, \"chiaki-video\")" in feeder
