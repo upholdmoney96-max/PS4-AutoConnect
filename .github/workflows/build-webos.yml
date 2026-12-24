@@ -2,7 +2,7 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0, feature/play-professional-3.5.0, feature/play-source-hardening-3.5.2]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0, feature/play-professional-3.5.0, feature/play-source-hardening-3.5.2, feature/play-network-receive-3.5.2]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
