@@ -2,7 +2,7 @@ name: Build Play native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0, feature/play-professional-3.5.0]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0, feature/play-professional-3.5.0, feature/play-source-hardening-3.5.1]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
@@ -11,6 +11,8 @@ on:
       - "scripts/patch-stream-diagnostics.py"
       - "scripts/patch-frame-pacing.py"
       - "scripts/patch-professional-ui.py"
+      - "scripts/patch-pacer-cpu.py"
+      - "scripts/patch-source-regression-tests.py"
       - ".github/workflows/build-webos.yml"
       - "README.md"
   workflow_dispatch:
@@ -78,7 +80,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py scripts/patch-stream-performance.py scripts/patch-stream-diagnostics.py scripts/patch-frame-pacing.py scripts/patch-professional-ui.py
+          python3 -m py_compile scripts/patch-novaplay-hotaru.py scripts/patch-audio-controls.py scripts/patch-performance.py scripts/patch-stream-performance.py scripts/patch-stream-diagnostics.py scripts/patch-frame-pacing.py scripts/patch-professional-ui.py scripts/patch-pacer-cpu.py scripts/patch-source-regression-tests.py
           python3 scripts/patch-novaplay-hotaru.py hotaru
           python3 scripts/patch-audio-controls.py hotaru
           python3 scripts/patch-performance.py hotaru
@@ -86,6 +88,8 @@ jobs:
           python3 scripts/patch-stream-diagnostics.py hotaru
           python3 scripts/patch-frame-pacing.py hotaru
           python3 scripts/patch-professional-ui.py hotaru
+          python3 scripts/patch-pacer-cpu.py hotaru
+          python3 scripts/patch-source-regression-tests.py hotaru
           python3 - <<'PY'
           from pathlib import Path
           app = Path("hotaru/src/app.c").read_text(encoding="utf-8")
@@ -100,7 +104,7 @@ jobs:
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PlayStation", d
-          assert d["version"] == "3.5.0", d
+          assert d["version"] == "3.5.1", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
           python3 - <<'PY'
@@ -152,6 +156,21 @@ jobs:
           assert '{ "Alta qualidade", 1920, 1080, 60, 30000 },' not in settings
           print("Verified PS4-primary PSN fallback, PSN-only Add flow, panel animation and bounded NDL video pipeline.")
           PY
+
+      - name: Build and run patched core regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S hotaru/tests/host -B hotaru/out/host-tests-patched \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLVGL_DIR="$GITHUB_WORKSPACE/hotaru/third_party/lvgl" -Wno-dev
+          cmake --build hotaru/out/host-tests-patched -j"$(nproc)"
+          TEST_ROOT="$RUNNER_TEMP/play-patched-host-tests"
+          mkdir -p "$TEST_ROOT"
+          HOTARU_TEST_DIR="$TEST_ROOT" \
+          HOTARU_SHOTS_DIR="$TEST_ROOT/shots" \
+            hotaru/out/host-tests-patched/host-tests core-only
+          echo "Patched native source compiled and core behavior regressions passed."
 
       - name: Install official webOS SDK for Linux ARM64
         shell: bash
@@ -221,10 +240,10 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.5.0-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/Play-3.5.1-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/Play-3.5.0-arm.ipk"
-          ar t "$GITHUB_WORKSPACE/output/Play-3.5.0-arm.ipk" > ar-members.txt
+          ar x "$GITHUB_WORKSPACE/output/Play-3.5.1-arm.ipk"
+          ar t "$GITHUB_WORKSPACE/output/Play-3.5.1-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
           tar -xzf data.tar.gz
@@ -252,22 +271,22 @@ jobs:
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PlayStation", d
-          assert d["version"] == "3.5.0", d
+          assert d["version"] == "3.5.1", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
           print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
           print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
-          sha256sum Play-3.5.0-arm.ipk > Play-3.5.0-arm.ipk.sha256
+          sha256sum Play-3.5.1-arm.ipk > Play-3.5.1-arm.ipk.sha256
           ls -lh *
 
       - name: Upload Play native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: Play-native-webOS-3.5.0
+          name: Play-native-webOS-3.5.1
           path: |
-            output/Play-3.5.0-arm.ipk
-            output/Play-3.5.0-arm.ipk.sha256
+            output/Play-3.5.1-arm.ipk
+            output/Play-3.5.1-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
