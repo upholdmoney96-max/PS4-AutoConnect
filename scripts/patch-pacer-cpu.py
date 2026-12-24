@@ -22,7 +22,7 @@ def main() -> None:
 
     # SDL_Delay has millisecond granularity. Sleep closer to the deadline and
     # leave a shorter final interval to the monotonic high-resolution counter.
-    # The pacer cadence, 48-slot feeder, NDL decoder and network thread are unchanged.
+    # The pacer cadence, 24-slot FIFO, NDL decoder and network thread are unchanged.
     replace_once(
         session,
         "        if (remaining > 2.0) {\n"
