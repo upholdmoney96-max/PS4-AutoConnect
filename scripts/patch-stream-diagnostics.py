@@ -38,6 +38,8 @@ def main() -> None:
         "    int ndl_video_queue_frames;  /* -1 when the NDL version cannot report it */\n"
         "    int ndl_audio_buffered_ms;   /* -1 when the NDL version cannot report it */\n"
         "    long socket_drops;          /* UDP receive drops in the current window; -1 unknown */\n"
+        "    int video_feeder_depth;     /* includes the frame being processed; -1 unavailable */\n"
+        "    int video_feeder_slots;     /* configured bounded FIFO capacity; -1 unavailable */\n"
         "} session_stats_t;\n",
     )
 
@@ -122,7 +124,12 @@ def main() -> None:
         "    out->ndl_video_queue_frames = g_stats.ndl_video_queue_frames;\n"
         "    out->ndl_audio_buffered_ms = g_stats.ndl_audio_buffered_ms;\n"
         "    out->socket_drops = g_stats.socket_drops_window;\n"
-        "    SDL_UnlockMutex(g_lock);\n",
+        "    SDL_UnlockMutex(g_lock);\n"
+        "    /* Query the feeder only after releasing g_lock: feeder workers may update g_stats. */\n"
+        "    if (g_video_feed) {\n"
+        "        out->video_feeder_depth = (int)feeder_depth(g_video_feed);\n"
+        "        out->video_feeder_slots = (int)feeder_slots(g_video_feed);\n"
+        "    }\n",
     )
 
     # The simulator has no NDL or socket telemetry; mark unavailable values explicitly.
@@ -131,7 +138,7 @@ def main() -> None:
         sim,
         "    *out = (session_stats_t){ 0 };\n"
         "    if (!g_session.active || !g_session.connected_sent) return false;\n",
-        "    *out = (session_stats_t){ .ndl_video_queue_frames = -1, .ndl_audio_buffered_ms = -1, .socket_drops = -1 };\n"
+        "    *out = (session_stats_t){ .ndl_video_queue_frames = -1, .ndl_audio_buffered_ms = -1, .socket_drops = -1, .video_feeder_depth = -1, .video_feeder_slots = -1 };\n"
         "    if (!g_session.active || !g_session.connected_sent) return false;\n",
     )
 
@@ -156,24 +163,29 @@ def main() -> None:
         "static void tick_cb(lv_timer_t *t) {\n"
         "    (void)t;\n"
         "    uint32_t s = lv_tick_elaps(g.started) / 1000;\n"
-        "    char rate[64], video_queue[16], audio_buffer[16], socket_drops[16], health[300];\n"
+        "    char rate[64], video_queue[16], audio_buffer[16], socket_drops[16], feeder_queue[24], health[400];\n"
         "    session_stats_t st;\n"
         "    if (session_stats(&st)) {\n"
-        "        snprintf(rate, sizeof(rate), BULLET \"%.1f Mbps\" BULLET \"%.0f fps\", st.mbps, st.fps);\n"
+        "        snprintf(rate, sizeof(rate), BULLET \"%.1f Mbps\" BULLET \"RX %.0f fps\", st.mbps, st.fps);\n"
         "        if (st.ndl_video_queue_frames >= 0) snprintf(video_queue, sizeof(video_queue), \"%d\", st.ndl_video_queue_frames);\n"
         "        else snprintf(video_queue, sizeof(video_queue), \"n/d\");\n"
         "        if (st.ndl_audio_buffered_ms >= 0) snprintf(audio_buffer, sizeof(audio_buffer), \"%d\", st.ndl_audio_buffered_ms);\n"
         "        else snprintf(audio_buffer, sizeof(audio_buffer), \"n/d\");\n"
         "        if (st.socket_drops >= 0) snprintf(socket_drops, sizeof(socket_drops), \"%ld\", st.socket_drops);\n"
         "        else snprintf(socket_drops, sizeof(socket_drops), \"n/d\");\n"
+        "        if (st.video_feeder_depth >= 0 && st.video_feeder_slots > 0)\n"
+        "            snprintf(feeder_queue, sizeof(feeder_queue), \"%d/%d\", st.video_feeder_depth, st.video_feeder_slots);\n"
+        "        else snprintf(feeder_queue, sizeof(feeder_queue), \"n/d\");\n"
+        "        bool feeder_backlog = st.video_feeder_depth >= 0 && st.video_feeder_slots > 0 &&\n"
+        "                             st.video_feeder_depth > st.video_feeder_slots / 2;\n"
         "        bool warning = st.frames_lost || st.fec_failures || st.video_queue_drops || st.audio_queue_drops ||\n"
         "                       st.socket_drops > 0 || st.max_frame_gap_ms > 90 || st.max_video_push_ms > 25 ||\n"
-        "                       st.ndl_video_queue_frames > 4;\n"
+        "                       st.ndl_video_queue_frames > 4 || feeder_backlog;\n"
         "        snprintf(health, sizeof(health),\n"
-        "                 \"%s\" BULLET \"10 s: perdas %u (rec %u), FEC %u, drops V/A %u/%u, NDL %s fr/%s ms, gap %u ms, push %u ms, UDP %s, reinícios pacer %u\",\n"
+        "                 \"%s\" BULLET \"10 s: perdas %u (rec %u), FEC %u, drops V/A %u/%u, NDL %s fr/%s ms, gap %u ms, push %u ms, UDP %s, fila V %s, pacer %u\",\n"
         "                 warning ? \"ATENÇÃO\" : \"ESTÁVEL\", st.frames_lost, st.frames_recovered, st.fec_failures,\n"
         "                 st.video_queue_drops, st.audio_queue_drops, video_queue, audio_buffer, st.max_frame_gap_ms,\n"
-        "                 st.max_video_push_ms, socket_drops, st.pace_restarts);\n"
+        "                 st.max_video_push_ms, socket_drops, feeder_queue, st.pace_restarts);\n"
         "        lv_obj_set_style_text_color(g.health, C(warning ? COL_WARN : COL_OK), 0);\n"
         "    } else {\n"
         "        snprintf(rate, sizeof(rate), BULLET \"-- Mbps\" BULLET \"-- fps\");\n"
@@ -219,8 +231,10 @@ def main() -> None:
     assert "unsigned frames_lost;" in session_header and "long socket_drops;" in session_header
     assert "out->video_queue_drops = g_stats.video_queue_drops;" in real_source
     assert "out->ndl_video_queue_frames = g_stats.ndl_video_queue_frames;" in real_source
+    assert "out->video_feeder_depth = (int)feeder_depth(g_video_feed);" in real_source
+    assert "fila V %s" in menu_source and "RX %.0f fps" in menu_source
     assert "g.health = ctl_label" in menu_source and "stream_menu_health_text" in menu_source
-    print("Play live stream diagnostics: losses, FEC, feeder drops, NDL queues, frame gaps and UDP socket drops.")
+    print("Play live stream diagnostics: RX rate, feeder occupancy, losses, FEC, NDL queues, frame gaps and UDP drops.")
 
 
 if __name__ == "__main__":
