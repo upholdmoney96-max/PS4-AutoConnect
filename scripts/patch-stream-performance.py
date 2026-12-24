@@ -17,8 +17,8 @@ def main() -> None:
         raise SystemExit("usage: patch-stream-performance.py <hotaru-checkout>")
     root = Path(sys.argv[1]).resolve()
 
-    # Keep Hotaru's original 48-slot feeder. The pacer already schedules frames;
-    # an additional wait in video_feed_cb can add uneven frame intervals.
+    # Keep the FIFO frame order required by the decoder, but cap its worst-case
+    # backlog at 24 frames. The pacer schedules frames; no receive-thread wait is added.
     session = root / "src/chiaki/session_real.c"
     session_source = session.read_text(encoding="utf-8")
     if session_source.count("#define VIDEO_SLOTS   48") != 1:
