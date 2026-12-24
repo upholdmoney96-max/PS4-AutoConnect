@@ -59,7 +59,21 @@ def main() -> None:
         "static const int g_smooth_ms[] = { 0, 50, 100, 150, 200 };\n"
         "static const int g_quality_bitrate_kbps[] = { 6000, 10000, 15000, 20000 };",
     )
-    replace_once(menu, "for (int i = 1; i < 4; i++)", "for (int i = 1; i < 5; i++)")
+    replace_once(
+        menu,
+        "static int smooth_index(void) {\n"
+        "    int ms = config_get()->stream.smooth_ms, best = 0;\n"
+        "    for (int i = 1; i < 4; i++)\n"
+        "        if (ms >= g_smooth_ms[i]) best = i;\n"
+        "    return best;\n"
+        "}",
+        "static int smooth_index(void) {\n"
+        "    int ms = config_get()->stream.smooth_ms, best = 0;\n"
+        "    for (int i = 1; i < 5; i++)\n"
+        "        if (ms >= g_smooth_ms[i]) best = i;\n"
+        "    return best;\n"
+        "}",
+    )
     replace_once(menu, "LV_CLAMP(0, cur + dir, 3)", "LV_CLAMP(0, cur + dir, 4)")
     replace_once(
         menu,
