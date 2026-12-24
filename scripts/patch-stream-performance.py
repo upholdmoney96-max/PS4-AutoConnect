@@ -56,22 +56,43 @@ def main() -> None:
     replace_once(
         menu,
         "static const int g_smooth_ms[] = { 0, 100, 150, 200 };",
-        "static const int g_smooth_ms[] = { 0, 100, 150, 200 };\n"
+        "static const int g_smooth_ms[] = { 0, 50, 100, 150, 200 };\n"
         "static const int g_quality_bitrate_kbps[] = { 6000, 10000, 15000, 20000 };",
     )
+    replace_once(menu, "for (int i = 1; i < 4; i++)", "for (int i = 1; i < 5; i++)")
+    replace_once(menu, "LV_CLAMP(0, cur + dir, 3)", "LV_CLAMP(0, cur + dir, 4)")
     replace_once(
         menu,
         "        s->fps = q % 2 ? 60 : 30;\n"
-        "        motion_roll_text(g.note,",
+        "        motion_roll_text(g.note,
         "        s->fps = q % 2 ? 60 : 30;\n"
         "        if (!s->custom) s->bitrate_kbps = g_quality_bitrate_kbps[q];\n"
         "        motion_roll_text(g.note,",
     )
 
+    feeder = root / "src/media/feeder.c"
+    replace_once(
+        feeder,
+        "struct feeder {\n    SDL_mutex *lock;",
+        "struct feeder {\n    bool video_priority;\n    SDL_mutex *lock;",
+    )
+    replace_once(
+        feeder,
+        "    feeder_t *f = arg;\n    SDL_LockMutex(f->lock);",
+        "    feeder_t *f = arg;\n    if (f->video_priority) SDL_SetThreadPriority(SDL_THREAD_PRIORITY_HIGH);\n    SDL_LockMutex(f->lock);",
+    )
+    replace_once(
+        feeder,
+        "    f->n = slots;\n    f->fn = fn;",
+        "    f->n = slots;\n    f->fn = fn;\n    f->video_priority = name && !strcmp(name, \"chiaki-video\");",
+    )
     final_session = session.read_text(encoding="utf-8")
     if "#define VIDEO_SLOTS   24" not in final_session or "#define VIDEO_SLOTS   48" in final_session:
         raise RuntimeError("session_real.c: bounded 24-slot FIFO was not applied")
-    print("Play video tuning: ordered 24-slot FIFO (about 400 ms at 60 fps), no receive-thread wait, Balanced 15 Mbps / High quality 20 Mbps.")
+    feeder_source = feeder.read_text(encoding="utf-8")
+    assert "SDL_SetThreadPriority(SDL_THREAD_PRIORITY_HIGH)" in feeder_source
+    assert "video_priority = name && !strcmp(name, \"chiaki-video\")" in feeder_source
+    print("Play video tuning: ordered 24-slot FIFO, 50 ms default smoothing and high-priority video feeder; Balanced 15 Mbps / High quality 20 Mbps.")
 
 
 if __name__ == "__main__":
