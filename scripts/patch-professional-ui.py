@@ -130,31 +130,18 @@ def main() -> None:
 """,
     )
 
-    # Complete the audio panel's Portuguese localization. The original, neutral
-    # profile stays the default; these labels only change presentation.
+    # The audio patch already localizes the controls and presets after the
+    # general product-copy patch. Assert that those Portuguese strings remain
+    # present; do not patch them a second time or alter the neutral audio defaults.
     settings = root / "src/ui/home_settings.c"
-    replace_once(
-        settings,
-        'static const char *const g_audio_profile_opts[] = { "Original", "Game", "Cinema", "Voice", "Custom" };',
-        'static const char *const g_audio_profile_opts[] = { "Original", "Jogo", "Cinema", "Voz", "Personalizado" };',
-    )
-    for before, after in [
-        ('row_seg(add_row(SET_AUDIO, "Sound profile", "Choose the tone for your game"),',
-         'row_seg(add_row(SET_AUDIO, "Perfil de som", "Ajuste o áudio ao tipo de conteúdo"),'),
-        ('prow_t *bass = add_row(SET_AUDIO, "Bass", "Low frequencies");',
-         'prow_t *bass = add_row(SET_AUDIO, "Graves", "Frequências baixas");'),
-        ('prow_t *treble = add_row(SET_AUDIO, "Treble", "High frequencies");',
-         'prow_t *treble = add_row(SET_AUDIO, "Agudos", "Frequências altas");'),
-        ('prow_t *volume = add_row(SET_AUDIO, "App volume", "Digital level before the TV output");',
-         'prow_t *volume = add_row(SET_AUDIO, "Volume do app", "Nível digital antes da saída da TV");'),
-        ('lv_obj_t *c = summary(SET_AUDIO, "NATIVE TV AUDIO");',
-         'lv_obj_t *c = summary(SET_AUDIO, "ÁUDIO NATIVO DA TV");'),
-        ('g.audio_big = ctl_label(c, FONT_HERO, COL_TEXT, "Stereo 48 kHz");',
-         'g.audio_big = ctl_label(c, FONT_HERO, COL_TEXT, "Estéreo 48 kHz");'),
-        ('"Profile: %s\\nBass: %+d dB   Treble: %+d dB\\nApp level: %d%%\\nStereo PCM 48 kHz. Master volume is controlled by the TV.",',
-         '"Perfil: %s\\nGraves: %+d dB   Agudos: %+d dB\\nVolume do app: %d%%\\nÁudio estéreo PCM a 48 kHz. O volume principal é controlado pela TV.",'),
+    audio_source = settings.read_text(encoding="utf-8")
+    for expected in [
+        '"Perfil de som"', '"Graves"', '"Agudos"', '"Volume do aplicativo"',
+        '"ÁUDIO NATIVO DA TV"', '"Estéreo 48 kHz"', '"Jogo"', '"Cinema"', '"Voz"',
+        '"Personalizado"', 'PCM estéreo 48 kHz',
     ]:
-        replace_once(settings, before, after)
+        if expected not in audio_source:
+            raise RuntimeError(f"Expected localized audio UI text is missing: {expected}")
 
     # Make the smoothing description technically accurate and translate the
     # remaining diagnostics/build details that were added after localization.
@@ -183,7 +170,7 @@ def main() -> None:
     assert "HOME_SAFE_X + 320" in home_source and "MO_BORDER_OPA" in home_source
     assert "LV_OPA_40" in home_source and "REMOTE PLAY" in home_source
     assert '"Perfil de som"' in settings_source and '"Jogo"' in settings_source
-    assert "ÁUDIO NATIVO DA TV" in settings_source and "PCM a 48 kHz" in settings_source
+    assert "ÁUDIO NATIVO DA TV" in settings_source and "PCM estéreo 48 kHz" in settings_source
     assert "Registra controles, descoberta e cadência" in settings_source
     assert "#define COL_ACCENT 0x1677ff" in theme_source
     assert "#define COL_TEXT 0xf4f7fc" in theme_source
