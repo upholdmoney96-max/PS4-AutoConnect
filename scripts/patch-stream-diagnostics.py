@@ -46,6 +46,13 @@ def main() -> None:
     real = root / "src/chiaki/session_real.c"
     replace_once(
         real,
+        "static bool g_audio_refill = true; /* audio feeder thread: build the queue up before playing */\n",
+        "static bool g_audio_refill = true; /* audio feeder thread: build the queue up before playing */\n"
+        "#define NDL_QUEUE_SAMPLE_MS 250u\n"
+        "static uint32_t g_ndl_queue_sample_ms;\n",
+    )
+    replace_once(
+        real,
         "    int vbuf_max, abuf_max_ms; /* NDL's render queue (frames) and unplayed audio, -1 unknown */\n"
         "    unsigned pace_restarts;    /* smoothing: stalls longer than the delay (pacer_t.restarts) */\n",
         "    int vbuf_max, abuf_max_ms; /* NDL's maximum render queue and unplayed audio in this window */\n"
@@ -56,13 +63,27 @@ def main() -> None:
     )
     replace_once(
         real,
+        "    int queued = ndl_video_buffered();\n"
+        "    if (g_lock) SDL_LockMutex(g_lock);\n"
         "    if (took > g_stats.push_max_ms) g_stats.push_max_ms = took;\n"
         "    if (queued > g_stats.vbuf_max) g_stats.vbuf_max = queued;\n"
-        "    g_stats.pace_restarts = g_vpace.restarts;\n",
+        "    g_stats.pace_restarts = g_vpace.restarts;\n"
+        "    if (g_lock) SDL_UnlockMutex(g_lock);\n",
+        "    uint32_t queue_sample_now = SDL_GetTicks();\n"
+        "    bool sample_queue = (uint32_t)(queue_sample_now - g_ndl_queue_sample_ms) >= NDL_QUEUE_SAMPLE_MS;\n"
+        "    int queued = -1;\n"
+        "    if (sample_queue) {\n"
+        "        queued = ndl_video_buffered();\n"
+        "        g_ndl_queue_sample_ms = queue_sample_now;\n"
+        "    }\n"
+        "    if (g_lock) SDL_LockMutex(g_lock);\n"
         "    if (took > g_stats.push_max_ms) g_stats.push_max_ms = took;\n"
-        "    if (queued > g_stats.vbuf_max) g_stats.vbuf_max = queued;\n"
-        "    g_stats.ndl_video_queue_frames = queued;\n"
-        "    g_stats.pace_restarts = g_vpace.restarts;\n",
+        "    if (sample_queue) {\n"
+        "        if (queued > g_stats.vbuf_max) g_stats.vbuf_max = queued;\n"
+        "        g_stats.ndl_video_queue_frames = queued;\n"
+        "    }\n"
+        "    g_stats.pace_restarts = g_vpace.restarts;\n"
+        "    if (g_lock) SDL_UnlockMutex(g_lock);\n",
     )
     replace_once(
         real,
@@ -232,9 +253,12 @@ def main() -> None:
     assert "out->video_queue_drops = g_stats.video_queue_drops;" in real_source
     assert "out->ndl_video_queue_frames = g_stats.ndl_video_queue_frames;" in real_source
     assert "out->video_feeder_depth = (int)feeder_depth(g_video_feed);" in real_source
+    assert "#define NDL_QUEUE_SAMPLE_MS 250u" in real_source
+    assert "if (sample_queue)" in real_source
+    assert real_source.count("ndl_video_buffered()") == 1
     assert "fila V %s" in menu_source and "RX %.0f fps" in menu_source
     assert "g.health = ctl_label" in menu_source and "stream_menu_health_text" in menu_source
-    print("Play live stream diagnostics: RX rate, feeder occupancy, losses, FEC, NDL queues, frame gaps and UDP drops.")
+    print("Play live diagnostics: NDL queue sampled at 4 Hz; video push, pacing and network delivery remain unchanged.")
 
 
 if __name__ == "__main__":
