@@ -186,13 +186,25 @@ def main() -> None:
         motion,
         """void motion_from(lv_obj_t *o, motion_prop_t p, int32_t from, int32_t to, uint32_t ms, uint32_t delay,
                  lv_anim_path_cb_t path) {
-    if (!ms && !delay) {""",
+    if (!ms && !delay) {
+        motion_set(o, p, to);
+        return;
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, g_exec[p]);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_time(&a, ms ? ms : 1);
+    lv_anim_set_delay(&a, delay);
+    lv_anim_set_path_cb(&a, path ? path : lv_anim_path_ease_out);
+    lv_anim_start(&a);
+}""",
         """void motion_from(lv_obj_t *o, motion_prop_t p, int32_t from, int32_t to, uint32_t ms, uint32_t delay,
                  lv_anim_path_cb_t path) {
     (void)from; (void)ms; (void)delay; (void)path;
     motion_set(o, p, to);
-    return;
-    if (!ms && !delay) {""",
+}""",
     )
     replace_once(
         motion,
@@ -216,7 +228,7 @@ def main() -> None:
     assert "ui_logo(g.root, 48)" in home_source and '"PS"' in home_source
     assert "HOME_SAFE_X + 320" in home_source and "MO_BORDER_OPA" in home_source
     motion_source = motion.read_text(encoding="utf-8")
-    assert "motion_set(o, p, to);\\n    return;" in motion_source
+    assert "motion_set(o, p, to);" in motion_source and "(void)delay;" in motion_source
     assert "ms = 0; /* update colour once" in motion_source
     assert "lv_obj_set_style_shadow_width(g.notice, 0, 0);" in home_source
     assert "LV_OPA_40" in home_source and "PLAYSTATION REMOTE" in home_source
