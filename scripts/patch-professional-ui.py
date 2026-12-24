@@ -177,8 +177,8 @@ def main() -> None:
     assert '"Perfil de som"' in settings_source and '"Jogo"' in settings_source
     assert "ÁUDIO NATIVO DA TV" in settings_source and "PCM estéreo 48 kHz" in settings_source
     assert "Registra controles, descoberta e cadência" in settings_source
-    assert "#define COL_ACCENT 0x1677ff" in theme_source
-    assert "#define COL_TEXT 0xf4f7fc" in theme_source
+    assert re.search(r"^#define\\s+COL_ACCENT\\s+0x1677ff$", theme_source, re.MULTILINE)
+    assert re.search(r"^#define\\s+COL_TEXT\\s+0xf4f7fc$", theme_source, re.MULTILINE)
     assert '"PlayStation"' in splash_source
     print("PlayStation professional UI: branded Home header, selected-tab states, status capsule, refined palette and complete Portuguese audio panel.")
 
