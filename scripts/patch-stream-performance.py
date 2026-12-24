@@ -64,7 +64,7 @@ def main() -> None:
     replace_once(
         menu,
         "        s->fps = q % 2 ? 60 : 30;\n"
-        "        motion_roll_text(g.note,
+        "        motion_roll_text(g.note,",
         "        s->fps = q % 2 ? 60 : 30;\n"
         "        if (!s->custom) s->bitrate_kbps = g_quality_bitrate_kbps[q];\n"
         "        motion_roll_text(g.note,",
