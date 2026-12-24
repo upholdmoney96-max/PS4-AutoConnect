@@ -230,6 +230,11 @@ def main() -> None:
     assert "SO_RCVBUF requested %d bytes; kernel reports %d bytes" in source
     assert "out->socket_rcvbuf_bytes = g_stats.socket_rcvbuf_bytes;" in source
     assert "SO_RCVBUF %s KB" in menu.read_text(encoding="utf-8")
+    assert "#define STREAM_RCVBUF (4 * 1024 * 1024)" in source
+    assert source.count("info.packet_loss_max = 0.05;") == 2
+    assert source.count("info.video_profile_auto_downgrade = true;") == 2
+    assert source.count("info.enable_idr_on_fec_failure = true;") == 2
+    assert "stream_socket_drops" in source
     print("Play network receive: hot-path telemetry isolated from app mutex; UDP buffer request/result measured and surfaced; FEC/IDR and PSN/LAN paths preserved.")
 
 
