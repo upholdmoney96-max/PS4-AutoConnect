@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Make Chiaki respond earlier to sustained packet loss without bypassing native recovery."""
+"""Make Chiaki respond earlier to sustained packet loss without bypassing native recovery.
+
+This runs only in the isolated build checkout; no console or user settings are changed.
+"""
 from pathlib import Path
 import sys
 
