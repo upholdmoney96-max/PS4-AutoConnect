@@ -22,7 +22,13 @@ def main() -> None:
     session = root / "src/chiaki/session_real.c"
     session_source = session.read_text(encoding="utf-8")
     if session_source.count("#define VIDEO_SLOTS   48") != 1:
-        raise RuntimeError("session_real.c: expected the original 48-slot video feeder")
+        raise RuntimeError("session_real.c: expected the upstream 48-slot feeder before tuning")
+    session_source = session_source.replace(
+        "#define VIDEO_SLOTS   48                /* 0.8 s of 60 fps video: the smoothing delay waits here */",
+        "#define VIDEO_SLOTS   24                /* 0.4 s maximum FIFO backlog at 60 fps */",
+        1,
+    )
+    session.write_text(session_source, encoding="utf-8")
     if "queued_before >= 4" in session_source or "queued_before" in session_source:
         raise RuntimeError("session_real.c: unexpected per-frame backpressure wait")
     if "ndl_push_video(data, len, 0);" not in session_source:
@@ -62,7 +68,10 @@ def main() -> None:
         "        motion_roll_text(g.note,",
     )
 
-    print("Play video tuning: original paced 48-slot feeder, no extra per-frame wait, Balanced 15 Mbps / High quality 20 Mbps.")
+    final_session = session.read_text(encoding="utf-8")
+    if "#define VIDEO_SLOTS   24" not in final_session or "#define VIDEO_SLOTS   48" in final_session:
+        raise RuntimeError("session_real.c: bounded 24-slot FIFO was not applied")
+    print("Play video tuning: ordered 24-slot FIFO (about 400 ms at 60 fps), no receive-thread wait, Balanced 15 Mbps / High quality 20 Mbps.")
 
 
 if __name__ == "__main__":
