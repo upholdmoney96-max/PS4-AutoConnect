@@ -23,8 +23,8 @@ def replace_once(path: Path, before: str, after: str) -> None:
 
 def set_color_token(theme: Path, token: str, value: str) -> None:
     source = theme.read_text(encoding="utf-8")
-    pattern = re.compile(rf"^(#define\\s+{re.escape(token)}\\s+)0x[0-9a-fA-F]+", re.MULTILINE)
-    updated, count = pattern.subn(rf"\\g<1>{value}", source)
+    pattern = re.compile(rf"^(#define\s+{re.escape(token)}\s+)0x[0-9a-fA-F]+", re.MULTILINE)
+    updated, count = pattern.subn(rf"\g<1>{value}", source)
     if count != 1:
         raise RuntimeError(f"{theme}: expected one color token {token}, found {count}")
     theme.write_text(updated, encoding="utf-8")
@@ -76,50 +76,58 @@ def main() -> None:
     home = root / "src/ui/home.c"
     replace_once(
         home,
-        "    lv_obj_t *tabs = ctl_row(g.root, SP_S);\\n"
-        "    lv_obj_set_pos(tabs, HOME_SAFE_X - 26, HOME_SAFE_Y - 8);\\n",
-        "    lv_obj_t *brand_mark = ui_logo(g.root, 48);\\n"
-        "    lv_obj_set_pos(brand_mark, HOME_SAFE_X, HOME_SAFE_Y - 3);\\n"
-        "    lv_obj_t *brand_name = ctl_label(g.root, FONT_HEADING, COL_TEXT, \\"PlayStation\\");\\n"
-        "    lv_obj_set_pos(brand_name, HOME_SAFE_X + 62, HOME_SAFE_Y - 1);\\n"
-        "    lv_obj_t *brand_sub = ctl_label(g.root, FONT_SMALL, COL_ACCENT_HI, \\"REMOTE PLAY\\");\\n"
-        "    lv_obj_set_style_text_letter_space(brand_sub, 2, 0);\\n"
-        "    lv_obj_set_pos(brand_sub, HOME_SAFE_X + 64, HOME_SAFE_Y + 34);\\n"
-        "    lv_obj_t *tabs = ctl_row(g.root, SP_S);\\n"
-        "    lv_obj_set_pos(tabs, HOME_SAFE_X + 320, HOME_SAFE_Y - 8);\\n",
+        """    lv_obj_t *tabs = ctl_row(g.root, SP_S);
+    lv_obj_set_pos(tabs, HOME_SAFE_X - 26, HOME_SAFE_Y - 8);
+""",
+        """    lv_obj_t *brand_mark = ui_logo(g.root, 48);
+    lv_obj_set_pos(brand_mark, HOME_SAFE_X, HOME_SAFE_Y - 3);
+    lv_obj_t *brand_name = ctl_label(g.root, FONT_HEADING, COL_TEXT, "PlayStation");
+    lv_obj_set_pos(brand_name, HOME_SAFE_X + 62, HOME_SAFE_Y - 1);
+    lv_obj_t *brand_sub = ctl_label(g.root, FONT_SMALL, COL_ACCENT_HI, "REMOTE PLAY");
+    lv_obj_set_style_text_letter_space(brand_sub, 2, 0);
+    lv_obj_set_pos(brand_sub, HOME_SAFE_X + 64, HOME_SAFE_Y + 34);
+    lv_obj_t *tabs = ctl_row(g.root, SP_S);
+    lv_obj_set_pos(tabs, HOME_SAFE_X + 320, HOME_SAFE_Y - 8);
+""",
     )
     replace_once(
         home,
-        "        lv_obj_set_style_radius(g.tabs[s], LV_RADIUS_CIRCLE, 0);\\n"
-        "        lv_obj_set_style_bg_color(g.tabs[s], lv_color_white(), 0);\\n",
-        "        lv_obj_set_style_radius(g.tabs[s], LV_RADIUS_CIRCLE, 0);\\n"
-        "        lv_obj_set_style_border_width(g.tabs[s], 1, 0);\\n"
-        "        lv_obj_set_style_border_color(g.tabs[s], C(COL_ACCENT_HI), 0);\\n"
-        "        lv_obj_set_style_border_opa(g.tabs[s], LV_OPA_TRANSP, 0);\\n"
-        "        lv_obj_set_style_bg_color(g.tabs[s], lv_color_white(), 0);\\n",
+        """        lv_obj_set_style_radius(g.tabs[s], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(g.tabs[s], lv_color_white(), 0);
+""",
+        """        lv_obj_set_style_radius(g.tabs[s], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(g.tabs[s], 1, 0);
+        lv_obj_set_style_border_color(g.tabs[s], C(COL_ACCENT_HI), 0);
+        lv_obj_set_style_border_opa(g.tabs[s], LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_color(g.tabs[s], lv_color_white(), 0);
+""",
     )
     replace_once(
         home,
-        "        motion_to(g.tabs[s], MO_BG_OPA, foc ? LV_OPA_COVER : LV_OPA_TRANSP, 180, 0, NULL);\\n"
-        "        motion_color(g.tabs[s], LV_STYLE_TEXT_COLOR, foc ? COL_ON_FROST : act ? COL_TEXT : COL_DIM, 180);\\n",
-        "        motion_to(g.tabs[s], MO_BG_OPA, foc ? LV_OPA_COVER : act ? LV_OPA_20 : LV_OPA_TRANSP, 180, 0, NULL);\\n"
-        "        motion_color(g.tabs[s], LV_STYLE_TEXT_COLOR, foc ? COL_ON_FROST : act ? COL_ACCENT_HI : COL_DIM, 180);\\n"
-        "        motion_to(g.tabs[s], MO_BORDER_OPA, foc ? LV_OPA_COVER : act ? LV_OPA_50 : LV_OPA_TRANSP, 180, 0, NULL);\\n",
+        """        motion_to(g.tabs[s], MO_BG_OPA, foc ? LV_OPA_COVER : LV_OPA_TRANSP, 180, 0, NULL);
+        motion_color(g.tabs[s], LV_STYLE_TEXT_COLOR, foc ? COL_ON_FROST : act ? COL_TEXT : COL_DIM, 180);
+""",
+        """        motion_to(g.tabs[s], MO_BG_OPA, foc ? LV_OPA_COVER : act ? LV_OPA_20 : LV_OPA_TRANSP, 180, 0, NULL);
+        motion_color(g.tabs[s], LV_STYLE_TEXT_COLOR, foc ? COL_ON_FROST : act ? COL_ACCENT_HI : COL_DIM, 180);
+        motion_to(g.tabs[s], MO_BORDER_OPA, foc ? LV_OPA_COVER : act ? LV_OPA_50 : LV_OPA_TRANSP, 180, 0, NULL);
+""",
     )
     replace_once(
         home,
-        "    lv_obj_t *right = ctl_row(g.root, SP_XL);\\n"
-        "    lv_obj_align(right, LV_ALIGN_TOP_RIGHT, -HOME_SAFE_X, HOME_SAFE_Y - 4);\\n",
-        "    lv_obj_t *right = ctl_row(g.root, SP_XL);\\n"
-        "    lv_obj_set_style_bg_color(right, C(COL_SHEET), 0);\\n"
-        "    lv_obj_set_style_bg_opa(right, LV_OPA_40, 0);\\n"
-        "    lv_obj_set_style_border_width(right, 1, 0);\\n"
-        "    lv_obj_set_style_border_color(right, C(COL_LINE), 0);\\n"
-        "    lv_obj_set_style_border_opa(right, LV_OPA_70, 0);\\n"
-        "    lv_obj_set_style_radius(right, LV_RADIUS_CIRCLE, 0);\\n"
-        "    lv_obj_set_style_pad_hor(right, SP_XL, 0);\\n"
-        "    lv_obj_set_style_pad_ver(right, SP_S, 0);\\n"
-        "    lv_obj_align(right, LV_ALIGN_TOP_RIGHT, -HOME_SAFE_X, HOME_SAFE_Y - 4);\\n",
+        """    lv_obj_t *right = ctl_row(g.root, SP_XL);
+    lv_obj_align(right, LV_ALIGN_TOP_RIGHT, -HOME_SAFE_X, HOME_SAFE_Y - 4);
+""",
+        """    lv_obj_t *right = ctl_row(g.root, SP_XL);
+    lv_obj_set_style_bg_color(right, C(COL_SHEET), 0);
+    lv_obj_set_style_bg_opa(right, LV_OPA_40, 0);
+    lv_obj_set_style_border_width(right, 1, 0);
+    lv_obj_set_style_border_color(right, C(COL_LINE), 0);
+    lv_obj_set_style_border_opa(right, LV_OPA_70, 0);
+    lv_obj_set_style_radius(right, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_pad_hor(right, SP_XL, 0);
+    lv_obj_set_style_pad_ver(right, SP_S, 0);
+    lv_obj_align(right, LV_ALIGN_TOP_RIGHT, -HOME_SAFE_X, HOME_SAFE_Y - 4);
+""",
     )
 
     # Complete the audio panel's Portuguese localization. The original, neutral
@@ -148,7 +156,8 @@ def main() -> None:
     ]:
         replace_once(settings, before, after)
 
-    # Make two remaining technical labels accurate and readable in Portuguese.
+    # Make the smoothing description technically accurate and translate the
+    # remaining diagnostics/build details that were added after localization.
     smooth_old = 'row_seg(add_row(SET_STREAM, "Suavização", "Reduz travamentos do Wi-Fi com pequeno atraso"),'
     smooth_new = 'row_seg(add_row(SET_STREAM, "Suavização", "Amortece oscilações da rede, com possível atraso extra"),'
     source = settings.read_text(encoding="utf-8")
@@ -156,7 +165,7 @@ def main() -> None:
         replace_once(settings, smooth_old, smooth_new)
     replace_once(
         settings,
-        '"Diagnostics", "Logs input, discovery and frame timing to /tmp/hotaru.log"',
+        '"Diagnóstico", "Logs input, discovery and frame timing to /tmp/hotaru.log"',
         '"Diagnóstico", "Registra controles, descoberta e cadência em /tmp/play.log"',
     )
     replace_once(
