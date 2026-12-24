@@ -22,7 +22,7 @@ def main() -> None:
 
     # SDL_Delay has millisecond granularity. Sleep closer to the deadline and
     # leave a shorter final interval to the monotonic high-resolution counter.
-    # The pacer cadence, 48-slot feeder, NDL decoder and network thread are unchanged.
+    # The pacer cadence, 24-slot FIFO, NDL decoder and network thread are unchanged.
     replace_once(
         session,
         "        if (remaining > 2.0) {\n"
@@ -38,9 +38,9 @@ def main() -> None:
     assert "remaining > 1.5" in updated
     assert "(Uint32)(remaining - 0.5)" in updated
     assert "video_wait_until(due);" in updated
-    assert "#define VIDEO_SLOTS   48" in updated
+    assert "#define VIDEO_SLOTS   24" in updated
     assert "queued_before" not in updated
-    print("Play frame wait: smaller high-resolution busy-spin window; cadence and feeder preserved.")
+    print("Play frame wait: smaller high-resolution busy-spin window; cadence and 24-slot FIFO preserved.")
 
 
 if __name__ == "__main__":
