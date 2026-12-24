@@ -2,7 +2,7 @@ name: Build PS native webOS IPK
 
 on:
   push:
-    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0, feature/play-professional-3.5.0, feature/play-source-hardening-3.5.2, feature/play-network-receive-3.5.2, feature/play-stream-pipeline-3.8.0, feature/ps-brand-ui-3.8.0, fix/ps-stream-stutter-3.8.0, fix/ps-stream-hotpath-3.8.1, fix/ps-decoder-cpu-3.8.2]
+    branches: [main, feature/audio-eq-wired-stream, feature/play-panel-performance-3.0.5, hotfix/play-lan-discovery-3.0.6, fix/play-psn-primary-no-pin-3.0.7, perf/play-video-pipeline-3.0.8, fix/play-fluidity-3.0.9, perf/play-panel-stream-3.2.0, perf/play-stream-diagnostics-3.2.0, perf/play-frame-pacing-3.3.0, feature/play-professional-3.5.0, feature/play-source-hardening-3.5.2, feature/play-network-receive-3.5.2, feature/play-stream-pipeline-3.8.0, feature/ps-brand-ui-3.8.0, fix/ps-stream-stutter-3.8.0, fix/ps-stream-hotpath-3.8.1, fix/ps-decoder-cpu-3.8.2, fix/ps-network-receive-3.8.3]
     paths:
       - "scripts/patch-novaplay-hotaru.py"
       - "scripts/patch-audio-controls.py"
@@ -106,7 +106,7 @@ jobs:
           d = json.loads(p.read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PS", d
-          assert d["version"] == "3.8.2", d
+          assert d["version"] == "3.8.3", d
           print("Package identity:", d["id"], d["title"], d["version"])
           PY
           python3 - <<'PY'
@@ -250,9 +250,9 @@ jobs:
           fi
           ipk="${packages[0]}"
           mkdir -p "$GITHUB_WORKSPACE/output" "$RUNNER_TEMP/ipk-check"
-          cp "$ipk" "$GITHUB_WORKSPACE/output/PS-3.8.2-arm.ipk"
+          cp "$ipk" "$GITHUB_WORKSPACE/output/PS-3.8.3-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
-          ar x "$GITHUB_WORKSPACE/output/PS-3.8.2-arm.ipk"
+          ar x "$GITHUB_WORKSPACE/output/PS-3.8.3-arm.ipk"
           ar t "$GITHUB_WORKSPACE/output/PS-3.8.2-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
@@ -294,7 +294,7 @@ jobs:
       - name: Upload Play native IPK
         uses: actions/upload-artifact@v4
         with:
-          name: PS-native-webOS-3.8.2
+          name: PS-native-webOS-3.8.3
           path: |
             output/PS-3.8.2-arm.ipk
             output/PS-3.8.2-arm.ipk.sha256
