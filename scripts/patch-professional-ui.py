@@ -79,11 +79,22 @@ def main() -> None:
         """    lv_obj_t *tabs = ctl_row(g.root, SP_S);
     lv_obj_set_pos(tabs, HOME_SAFE_X - 26, HOME_SAFE_Y - 8);
 """,
-        """    lv_obj_t *brand_mark = ui_logo(g.root, 48);
+        """    lv_obj_t *brand_plate = lv_obj_create(g.root);
+    lv_obj_remove_style_all(brand_plate);
+    lv_obj_set_size(brand_plate, 276, 66);
+    lv_obj_set_style_bg_color(brand_plate, C(COL_SHEET), 0);
+    lv_obj_set_style_bg_opa(brand_plate, LV_OPA_50, 0);
+    lv_obj_set_style_border_width(brand_plate, 1, 0);
+    lv_obj_set_style_border_color(brand_plate, C(COL_LINE), 0);
+    lv_obj_set_style_border_opa(brand_plate, LV_OPA_70, 0);
+    lv_obj_set_style_radius(brand_plate, 22, 0);
+    lv_obj_set_style_pad_all(brand_plate, 0, 0);
+    lv_obj_set_pos(brand_plate, HOME_SAFE_X - 12, HOME_SAFE_Y - 12);
+    lv_obj_t *brand_mark = ui_logo(g.root, 48);
     lv_obj_set_pos(brand_mark, HOME_SAFE_X, HOME_SAFE_Y - 3);
-    lv_obj_t *brand_name = ctl_label(g.root, FONT_HEADING, COL_TEXT, "PlayStation");
+    lv_obj_t *brand_name = ctl_label(g.root, FONT_HEADING, COL_TEXT, "PS");
     lv_obj_set_pos(brand_name, HOME_SAFE_X + 62, HOME_SAFE_Y - 1);
-    lv_obj_t *brand_sub = ctl_label(g.root, FONT_SMALL, COL_ACCENT_HI, "REMOTE PLAY");
+    lv_obj_t *brand_sub = ctl_label(g.root, FONT_SMALL, COL_ACCENT_HI, "PLAYSTATION REMOTE");
     lv_obj_set_style_text_letter_space(brand_sub, 2, 0);
     lv_obj_set_pos(brand_sub, HOME_SAFE_X + 64, HOME_SAFE_Y + 34);
     lv_obj_t *tabs = ctl_row(g.root, SP_S);
@@ -171,15 +182,15 @@ def main() -> None:
     settings_source = settings.read_text(encoding="utf-8")
     theme_source = theme.read_text(encoding="utf-8")
     splash_source = (root / "src/ui/splash.c").read_text(encoding="utf-8")
-    assert "ui_logo(g.root, 48)" in home_source and '"PlayStation"' in home_source
+    assert "ui_logo(g.root, 48)" in home_source and '"PS"' in home_source
     assert "HOME_SAFE_X + 320" in home_source and "MO_BORDER_OPA" in home_source
-    assert "LV_OPA_40" in home_source and "REMOTE PLAY" in home_source
+    assert "LV_OPA_40" in home_source and "PLAYSTATION REMOTE" in home_source
     assert '"Perfil de som"' in settings_source and '"Jogo"' in settings_source
     assert "ÁUDIO NATIVO DA TV" in settings_source and "PCM estéreo 48 kHz" in settings_source
     assert "Registra controles, descoberta e cadência" in settings_source
     assert re.search(r"^#define\s+COL_ACCENT\s+0x1677ff\b", theme_source, re.MULTILINE)
     assert re.search(r"^#define\s+COL_TEXT\s+0xf4f7fc\b", theme_source, re.MULTILINE)
-    assert '"PlayStation"' in splash_source
+    assert '"PS Remote Play para PS4 e PS5"' in splash_source
     print("PlayStation professional UI: branded Home header, selected-tab states, status capsule, refined palette and complete Portuguese audio panel.")
 
 
