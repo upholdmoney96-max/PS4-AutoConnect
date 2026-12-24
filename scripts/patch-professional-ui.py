@@ -177,6 +177,37 @@ def main() -> None:
         '"LVGL %d.%d.%d, SDL2 e libchiaki (chiaki-ng)"',
     )
 
+    # Lightweight rendering profile for webOS TVs: Home focus/colour transitions are
+    # applied immediately instead of scheduling many per-object LVGL animations.
+    # The streaming thread and NDL decoder are not touched. Keep motion_then() for
+    # the rare chained hide callback, but remove the repeated animation workload.
+    motion = root / "src/ui/motion.c"
+    replace_once(
+        motion,
+        """void motion_from(lv_obj_t *o, motion_prop_t p, int32_t from, int32_t to, uint32_t ms, uint32_t delay,
+                 lv_anim_path_cb_t path) {
+    if (!ms && !delay) {""",
+        """void motion_from(lv_obj_t *o, motion_prop_t p, int32_t from, int32_t to, uint32_t ms, uint32_t delay,
+                 lv_anim_path_cb_t path) {
+    (void)from; (void)ms; (void)delay; (void)path;
+    motion_set(o, p, to);
+    return;
+    if (!ms && !delay) {""",
+    )
+    replace_once(
+        motion,
+        """void motion_color(lv_obj_t *o, lv_style_prop_t prop, uint32_t to, uint32_t ms) {
+    lv_anim_exec_xcb_t ex =""",
+        """void motion_color(lv_obj_t *o, lv_style_prop_t prop, uint32_t to, uint32_t ms) {
+    ms = 0; /* update colour once; avoid per-frame style interpolation on the TV CPU */
+    lv_anim_exec_xcb_t ex =""",
+    )
+    # The notice's large soft shadow triggers an expensive blur in LVGL software rendering.
+    replace_once(home, "    lv_obj_set_style_shadow_width(g.notice, 50, 0);",
+                 "    lv_obj_set_style_shadow_width(g.notice, 0, 0);")
+    replace_once(home, "    lv_obj_set_style_shadow_opa(g.notice, LV_OPA_40, 0);",
+                 "    lv_obj_set_style_shadow_opa(g.notice, LV_OPA_TRANSP, 0);")
+
     # Versioned assertions prevent a partial patch or an accidental UI rollback.
     home_source = home.read_text(encoding="utf-8")
     settings_source = settings.read_text(encoding="utf-8")
@@ -184,6 +215,10 @@ def main() -> None:
     splash_source = (root / "src/ui/splash.c").read_text(encoding="utf-8")
     assert "ui_logo(g.root, 48)" in home_source and '"PS"' in home_source
     assert "HOME_SAFE_X + 320" in home_source and "MO_BORDER_OPA" in home_source
+    motion_source = motion.read_text(encoding="utf-8")
+    assert "motion_set(o, p, to);\\n    return;" in motion_source
+    assert "ms = 0; /* update colour once" in motion_source
+    assert "lv_obj_set_style_shadow_width(g.notice, 0, 0);" in home_source
     assert "LV_OPA_40" in home_source and "PLAYSTATION REMOTE" in home_source
     assert '"Perfil de som"' in settings_source and '"Jogo"' in settings_source
     assert "ÁUDIO NATIVO DA TV" in settings_source and "PCM estéreo 48 kHz" in settings_source
