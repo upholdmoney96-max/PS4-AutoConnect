@@ -253,7 +253,7 @@ jobs:
           cp "$ipk" "$GITHUB_WORKSPACE/output/PS-3.8.3-arm.ipk"
           cd "$RUNNER_TEMP/ipk-check"
           ar x "$GITHUB_WORKSPACE/output/PS-3.8.3-arm.ipk"
-          ar t "$GITHUB_WORKSPACE/output/PS-3.8.2-arm.ipk" > ar-members.txt
+          ar t "$GITHUB_WORKSPACE/output/PS-3.8.3-arm.ipk" > ar-members.txt
           grep -qx 'data.tar.gz' ar-members.txt
           grep -qx 'control.tar.gz' ar-members.txt
           tar -xzf data.tar.gz
@@ -281,14 +281,14 @@ jobs:
           pkg = json.loads(Path("packageinfo.json").read_text(encoding="utf-8"))
           assert d["id"] == "com.play.tv", d
           assert d["title"] == "PS", d
-          assert d["version"] == "3.8.2", d
+          assert d["version"] == "3.8.3", d
           assert d["type"] == "native", d
           assert pkg, "packageinfo.json is empty"
           print("Verified webOS IPK payload:", d["id"], d["title"], d["version"], d["type"])
           print("Package metadata keys:", ", ".join(sorted(pkg)))
           PY
           cd "$GITHUB_WORKSPACE/output"
-          sha256sum PS-3.8.2-arm.ipk > PS-3.8.2-arm.ipk.sha256
+          sha256sum PS-3.8.3-arm.ipk > PS-3.8.3-arm.ipk.sha256
           ls -lh *
 
       - name: Upload Play native IPK
@@ -296,7 +296,7 @@ jobs:
         with:
           name: PS-native-webOS-3.8.3
           path: |
-            output/PS-3.8.2-arm.ipk
-            output/PS-3.8.2-arm.ipk.sha256
+            output/PS-3.8.3-arm.ipk
+            output/PS-3.8.3-arm.ipk.sha256
           if-no-files-found: error
           retention-days: 14
