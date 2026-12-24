@@ -22,8 +22,8 @@ except ImportError as exc:
 
 HOTARU_SHA = "9f80f93820af958cc08d7721824fba0bfa38490f"
 APP_ID = "com.play.tv"
-APP_TITLE = "PlayStation"
-APP_VERSION = "3.6.0"
+APP_TITLE = "PS"
+APP_VERSION = "3.7.0"
 
 
 def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None:
@@ -38,46 +38,54 @@ def replace_literals(root: Path, relative: str, mapping: dict[str, str]) -> None
 
 
 def write_icon(root: Path) -> None:
-    """Render a PlayStation-inspired PS monogram for the webOS launcher."""
+    """Create a crisp PS launcher badge with a premium midnight/blue finish."""
     assets = root / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     size = 512
-
-    # Deep PlayStation blue with a soft radial glow and restrained frame.
-    im = Image.new("RGB", (size, size), (3, 8, 34))
+    im = Image.new("RGB", (size, size))
     px = im.load()
     for y in range(size):
         for x in range(size):
-            dx, dy = (x - 256) / 360.0, (y - 238) / 360.0
+            dx, dy = (x - 256) / 330.0, (y - 225) / 330.0
             glow = max(0.0, 1.0 - (dx * dx + dy * dy) ** 0.5)
-            px[x, y] = (int(3 + 4 * glow), int(8 + 30 * glow), int(34 + 128 * glow))
-
-    from PIL import ImageFilter
-    halo = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(halo)
-    hd.rounded_rectangle((18, 18, 494, 494), radius=112,
-                         outline=(0, 115, 255, 220), width=8)
-    hd.ellipse((76, 76, 436, 436), outline=(0, 100, 255, 110), width=5)
-    im = Image.alpha_composite(im.convert("RGBA"), halo.filter(ImageFilter.GaussianBlur(18)))
-    im = Image.alpha_composite(im, halo)
-
-    # The white PS monogram is drawn as vector-like strokes so it remains crisp
-    # at both launcher icon sizes and clearly evokes the PlayStation symbol.
+            sweep = max(0.0, 1.0 - abs((x + y * 0.55) - 360) / 650.0)
+            px[x, y] = (int(4 + 5 * glow + 2 * sweep),
+                        int(9 + 28 * glow + 8 * sweep),
+                        int(25 + 118 * glow + 24 * sweep))
+    im = im.convert("RGBA")
+    glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.rounded_rectangle((28, 28, 484, 484), radius=112,
+                         outline=(25, 139, 255, 235), width=7)
+    gd.ellipse((88, 88, 424, 424), outline=(80, 177, 255, 95), width=3)
+    im = Image.alpha_composite(im, glow.filter(ImageFilter.GaussianBlur(20)))
+    im = Image.alpha_composite(im, glow)
+    panel = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(panel)
+    pd.rounded_rectangle((76, 76, 436, 436), radius=92,
+                         fill=(7, 24, 54, 165), outline=(118, 190, 255, 100), width=2)
+    im = Image.alpha_composite(im, panel)
+    font = None
+    for candidate in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                      "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"):
+        try:
+            font = ImageFont.truetype(candidate, 206)
+            break
+        except OSError:
+            pass
+    if font is None:
+        font = ImageFont.load_default()
+    shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.text((256, 251), "PS", font=font, anchor="mm", fill=(0, 120, 255, 210),
+            stroke_width=5, stroke_fill=(0, 120, 255, 170))
+    im = Image.alpha_composite(im, shadow.filter(ImageFilter.GaussianBlur(18)))
     mark = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(mark)
-    white = (248, 252, 255, 255)
-    blue = (40, 170, 255, 255)
-    d.rounded_rectangle((150, 88, 226, 340), radius=12, fill=white)
-    d.polygon([(218, 88), (308, 116), (355, 172), (348, 235),
-               (305, 273), (226, 250), (226, 197), (292, 217),
-               (307, 204), (307, 176), (285, 153), (218, 132)], fill=white)
-    d.polygon([(134, 356), (226, 320), (226, 374), (168, 397),
-               (168, 421), (386, 342), (386, 397), (168, 475),
-               (134, 453)], fill=blue)
-    d.line([(226, 340), (226, 390)], fill=white, width=8)
-    mark = mark.filter(ImageFilter.GaussianBlur(0.25))
+    md = ImageDraw.Draw(mark)
+    md.text((256, 244), "PS", font=font, anchor="mm", fill=(249, 252, 255, 255),
+            stroke_width=1, stroke_fill=(205, 231, 255, 255))
+    md.rounded_rectangle((178, 365, 334, 372), radius=4, fill=(39, 161, 255, 245))
     im = Image.alpha_composite(im, mark)
-
     final = im.convert("RGB")
     final.save(assets / "icon.png", optimize=True)
     final.resize((512, 512), Image.Resampling.LANCZOS).save(assets / "largeIcon.png", optimize=True)
@@ -112,7 +120,7 @@ def main() -> None:
         "icon": "icon.png",
         "largeIcon": "largeIcon.png",
         "title": APP_TITLE,
-        "appDescription": "PlayStation - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
+        "appDescription": "PS - Remote Play nativo para PS4 e PS5 em TVs LG webOS",
         "version": APP_VERSION,
         "vendor": "PlayStation",
         "iconColor": "#006BFF",
@@ -222,7 +230,7 @@ def main() -> None:
         "Built with": "Tecnologia",
         "Diagnostics": "Diagnóstico",
         "ABOUT": "SOBRE O APP",
-        "Hotaru": "PlayStation",
+        "Hotaru": "PS",
         "Open source (AGPL-3.0), built on chiaki-ng. ": "Código aberto (AGPL-3.0), baseado em libchiaki. ",
         "Source: ": "Código-fonte: ",
         "Video settings apply the next time you connect.": "As opções de vídeo valem na próxima conexão.",
@@ -349,7 +357,7 @@ def main() -> None:
     }
     splash = {
         "Hotaru": "PlayStation",
-        "PlayStation Remote Play": "Remote Play para PS4 e PS5",
+        "PlayStation Remote Play": "PS Remote Play para PS4 e PS5",
         "Starting up": "Iniciando",
     }
 
