@@ -1,56 +1,39 @@
-# PS4 AutoConnect — LG webOS
+# PlayStation — Remote Play nativo para LG webOS
 
-Projeto experimental para transmitir o PS4 Pro diretamente para uma TV LG webOS, usando o protocolo Remote Play e uma implementação nativa baseada no projeto aberto [Chiaki-LG](https://github.com/TacticalBill/chiaki-lg).
+O **PlayStation** é um cliente Remote Play nativo para TVs LG webOS, derivado do projeto aberto Hotaru e integrado ao motor libchiaki/chiaki-ng. O pacote usa o identificador webOS `com.play.tv`, mantendo a identidade do aplicativo nas atualizações.
 
-## Objetivo
-- Executar o cliente Remote Play nativamente na TV LG.
-- Facilitar a descoberta do PS4 na rede local.
-- Oferecer reconexão e inicialização do console quando ele estiver em modo de repouso e configurado para isso.
-- Usar autenticação/registro legítimos da PlayStation Network sempre que suportados.
+## O que está incluído
 
-## Estado real do projeto
-Esta primeira etapa configura a compilação automatizada do cliente Chiaki-LG para gerar um pacote IPK instalável. Ela **não** implementa ainda uma nova tela de descoberta automática nem um fluxo próprio de login PSN.
+- Conexão Remote Play por rede local e pela PlayStation Network, usando os fluxos implementados no motor Chiaki.
+- Descoberta de consoles na rede, lista de dispositivos vinculados à conta PSN e tentativa de conexão local antes da rota PSN quando disponível.
+- Decodificação de vídeo pelo NDL DirectMedia da TV; áudio Opus convertido para PCM estéreo.
+- Painel de transmissão com taxa recebida, perdas, recuperação FEC, descartes, ocupação da fila de vídeo, buffer NDL, intervalos entre frames, tempo de envio ao NDL e descartes UDP quando o sistema os informa.
+- Perfis de transmissão, suavização configurável, controles de áudio com perfis e equalização opcional.
+- Interface em português, navegação pelo controle da TV/controle de jogo e ícone próprio.
 
-O Chiaki-LG upstream suporta PS4 no código, mas o próprio projeto informa que seus testes diretos foram feitos principalmente com PS5. O pareamento/registro é feito previamente no Chiaki-NG e as credenciais são importadas para a TV. Portanto, este projeto não promete remover o PIN nem extrair um PIN da sessão Remote Play. Só será adotado um fluxo sem PIN quando a autenticação oficial/compatível do PSN realmente fornecer as credenciais necessárias.
+## Perfil recomendado para PS4 Pro e TV 4K de 60 Hz
 
-## Gerar o IPK
-1. Abra a aba **Actions** deste repositório.
-2. Selecione **Build webOS IPK**.
-3. Clique em **Run workflow**.
-4. Quando terminar, abra a execução e baixe o artefato **PS4-AutoConnect-IPK**.
+O PS4 transmite em até 1080p no Remote Play; a TV pode ampliar a imagem para o painel 4K. O perfil equilibrado do app usa 1080p/60, H.264 e 15 Mbps. Há um perfil de maior banda de 20 Mbps. O PS4 usa H.264; não se força H.265/HDR em um console que não fornece esse formato.
 
-Também haverá compilação automática quando houver um push na branch `main`.
+A versão 3.6.0 limita a fila FIFO de vídeo a 24 buffers (aproximadamente 400 ms a 60 fps), mantendo a ordem de chegada e o mecanismo de referências do decoder. O diagnóstico mostra a ocupação dessa fila para identificar quando o processamento de vídeo está ficando para trás. O limite reduz o máximo de atraso que pode acumular quando o consumidor fica sobrecarregado; não aumenta a taxa de frames produzida pelo jogo e não substitui uma medição na TV.
 
-## Instalação na TV
-A TV precisa estar com Developer Mode habilitado e acessível na mesma rede. O IPK pode ser instalado pelo WebOS Dev Manager ou pelo `ares-install` do webOS CLI.
+## Compilação e instalação
 
-## Requisitos e limites
-- TV LG com webOS compatível com o Chiaki-LG (o upstream declara suporte no código para PS4; compatibilidade varia conforme modelo/versão).
-- PS4 com Uso remoto habilitado.
-- TV e PS4 na mesma rede local para conexão direta.
-- Para acordar o PS4, ele precisa estar em modo de repouso e com a opção de ligar pela rede ativada.
-- O app não contorna autenticação da Sony, não adivinha PIN e não captura credenciais da conta.
+A compilação oficial é executada pelo GitHub Actions em um runner Linux ARM64 com o SDK nativo do webOS. Ao finalizar:
+1. Abra a execução em **Actions**.
+2. Baixe o artefato `Play-native-webOS-3.6.0`.
+3. Instale o arquivo `Play-3.6.0-arm.ipk` usando o webOS Dev Manager ou `ares-install`.
 
-## Créditos e licenças
-O cliente de streaming é baseado em [TacticalBill/chiaki-lg](https://github.com/TacticalBill/chiaki-lg), que declara licença AGPL-3.0, e depende de [streetpea/chiaki-ng](https://github.com/streetpea/chiaki-ng). Consulte as licenças upstream antes de redistribuir builds modificadas.
+A TV precisa estar com Developer Mode ativo e a conexão de instalação configurada no computador. O IPK mantém o app ID `com.play.tv` para atualizar o mesmo aplicativo.
 
-## Próximas etapas
-1. Validar o IPK na TV e confirmar o funcionamento com PS4 Pro.
-2. Adaptar identidade/interface do aplicativo sem remover avisos e créditos das licenças.
-3. Implementar descoberta local do PS4 e preenchimento automático do IP.
-4. Investigar integração PSN suportada pelo Chiaki-NG para reduzir passos manuais de pareamento, sem burlar a autenticação.
+## Limites e validação
 
+A compilação e os testes automatizados verificam a compilação nativa, os testes de comportamento do núcleo e o conteúdo do IPK. Eles não comprovam FPS estável, latência de controle ou qualidade de imagem em uma TV física. Esses resultados dependem do console, jogo, rede, firmware e decoder. O painel de diagnóstico ajuda a distinguir perdas de rede, fila de vídeo e tempo de processamento do NDL.
 
-## Importar o arquivo chiaki-settings.json (PS4)
+O Remote Play não é uma captura 4K do PS4. O cliente não cria frames que o jogo não renderizou; jogos com limite interno de 30 fps continuam oferecendo movimento de 30 fps, mesmo que a conexão e a saída da TV operem a 60 Hz.
 
-A compilação também aplica um importador para o formato JSON nativo do Chiaki:
+## Segurança, código aberto e licenças
 
-1. Copie **chiaki-settings.json** para a pasta do aplicativo na TV:
-   `/media/developer/apps/usr/palm/applications/org.homebrew.chiaki/`
-2. Abra o PS4 AutoConnect, informe o IP local do PS4 e selecione **Importar config.**
-3. O app importa `rp_regist_key`, `rp_key`, `rp_key_type` e o MAC do console para `config.json`. O arquivo original é renomeado para `.imported` após a importação.
-4. O IP já informado é preservado; o JSON não contém o endereço IP do PS4.
+O projeto usa os mecanismos de autenticação da PlayStation Network implementados no Chiaki. Não contorna autenticação, não adivinha códigos de pareamento e não extrai credenciais privadas do console. Trate tokens PSN, arquivos de configuração e chaves de registro como segredos; não os publique.
 
-**Limitação importante:** este export JSON não inclui o PSN Account-ID. O cliente atual precisa desse identificador para montar a sessão Remote Play. Se ele já estiver salvo no `config.json`, será preservado; caso contrário, o app avisará que as chaves foram importadas, mas ainda falta o PSN Account-ID. Não é necessário registrar novamente nem fornecer um novo PIN para importar as chaves existentes, mas o identificador da conta ainda precisa ser obtido por um fluxo legítimo do PSN/Chiaki.
-
-O arquivo contém credenciais privadas. Não o envie ao GitHub nem compartilhe publicamente.
+O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respectivas licenças e avisos de terceiros. Consulte os arquivos `LICENSE` e `THIRD_PARTY_NOTICES.md` no código-fonte antes de redistribuir modificações.
