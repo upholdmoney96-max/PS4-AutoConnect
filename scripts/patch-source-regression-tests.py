@@ -56,11 +56,9 @@ def main() -> None:
     )
     replace_once(
         harness,
-        '                !strcmp(p->access_token, "access=token") && !strcmp(p->refresh_token, "refresh-token") &&\n'
-        '                !strcmp(config_device_uid(), duid),',
-        '                !strcmp(p->access_token, "access=token") && !strcmp(p->refresh_token, "refresh-token") &&\n'
-        '                c->audio.bass_db == -2 && c->audio.treble_db == 4 && c->audio.volume_pct == 85 &&\n'
-        '                !strcmp(config_device_uid(), duid),',
+        '               !strcmp(config_device_uid(), duid),',
+        '               !strcmp(config_device_uid(), duid) &&\n'
+        '               c->audio.bass_db == -2 && c->audio.treble_db == 4 && c->audio.volume_pct == 85,',
         "audio persistence assertion",
     )
 
