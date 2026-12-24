@@ -28,19 +28,19 @@ def main() -> None:
         "        if (remaining > 2.0) {\n"
         "            Uint32 coarse_ms = (Uint32)(remaining - 1.0);\n"
         "            if (coarse_ms) SDL_Delay(coarse_ms);\n",
-        "        /* Reduce the tight-spin window from ~2 ms to at most ~1.5 ms. */\n"
-        "        if (remaining > 1.5) {\n"
-        "            Uint32 coarse_ms = (Uint32)(remaining - 0.5);\n"
+        "        /* Sleep whole milliseconds; keep the high-resolution spin below 1 ms. */\n"
+        "        if (remaining > 1.0) {\n"
+        "            Uint32 coarse_ms = (Uint32)remaining;\n"
         "            if (coarse_ms) SDL_Delay(coarse_ms);\n",
     )
 
     updated = session.read_text(encoding="utf-8")
-    assert "remaining > 1.5" in updated
-    assert "(Uint32)(remaining - 0.5)" in updated
+    assert "remaining > 1.0" in updated
+    assert "(Uint32)remaining" in updated
     assert "video_wait_until(due);" in updated
     assert "#define VIDEO_SLOTS   24" in updated
     assert "queued_before" not in updated
-    print("Play frame wait: smaller high-resolution busy-spin window; cadence and 24-slot FIFO preserved.")
+    print("Play frame wait: sub-millisecond high-resolution spin; cadence and 24-slot FIFO preserved.")
 
 
 if __name__ == "__main__":
