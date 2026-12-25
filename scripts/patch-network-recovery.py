@@ -228,34 +228,34 @@ def main() -> None:
     chiaki_session = root / "chiaki-ng/lib/src/session.c"
     replace_once(
         chiaki_session,
-        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to init rudp\");\\n"
-        "            return err;\\n"
-        "        }\\n",
-        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to init rudp\");\\n"
-        "            session->quit_reason = err == CHIAKI_ERR_CANCELED ? CHIAKI_QUIT_REASON_STOPPED : CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\\n"
-        "            if (err != CHIAKI_ERR_CANCELED && !session->quit_reason_str) {\\n"
-        "                char reason[160];\\n"
-        "                snprintf(reason, sizeof(reason), \"PSN RUDP INIT failed: %s\", chiaki_error_string(err));\\n"
-        "                session->quit_reason_str = strdup(reason);\\n"
-        "            }\\n"
-        "            return err;\\n"
-        "        }\\n",
+        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to init rudp\");\n"
+        "            return err;\n"
+        "        }\n",
+        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to init rudp\");\n"
+        "            session->quit_reason = err == CHIAKI_ERR_CANCELED ? CHIAKI_QUIT_REASON_STOPPED : CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\n"
+        "            if (err != CHIAKI_ERR_CANCELED && !session->quit_reason_str) {\n"
+        "                char reason[160];\n"
+        "                snprintf(reason, sizeof(reason), \"PSN RUDP INIT failed: %s\", chiaki_error_string(err));\n"
+        "                session->quit_reason_str = strdup(reason);\n"
+        "            }\n"
+        "            return err;\n"
+        "        }\n",
         "PSN RUDP INIT quit reason",
     )
     replace_once(
         chiaki_session,
-        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to pass rudp cookie\");\\n"
-        "            return err;\\n"
-        "        }\\n",
-        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to pass rudp cookie\");\\n"
-        "            session->quit_reason = err == CHIAKI_ERR_CANCELED ? CHIAKI_QUIT_REASON_STOPPED : CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\\n"
-        "            if (err != CHIAKI_ERR_CANCELED && !session->quit_reason_str) {\\n"
-        "                char reason[160];\\n"
-        "                snprintf(reason, sizeof(reason), \"PSN RUDP COOKIE failed: %s\", chiaki_error_string(err));\\n"
-        "                session->quit_reason_str = strdup(reason);\\n"
-        "            }\\n"
-        "            return err;\\n"
-        "        }\\n",
+        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to pass rudp cookie\");\n"
+        "            return err;\n"
+        "        }\n",
+        "            CHIAKI_LOGE(session->log, \"SESSION START THREAD - Failed to pass rudp cookie\");\n"
+        "            session->quit_reason = err == CHIAKI_ERR_CANCELED ? CHIAKI_QUIT_REASON_STOPPED : CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\n"
+        "            if (err != CHIAKI_ERR_CANCELED && !session->quit_reason_str) {\n"
+        "                char reason[160];\n"
+        "                snprintf(reason, sizeof(reason), \"PSN RUDP COOKIE failed: %s\", chiaki_error_string(err));\n"
+        "                session->quit_reason_str = strdup(reason);\n"
+        "            }\n"
+        "            return err;\n"
+        "        }\n",
         "PSN RUDP COOKIE quit reason",
     )
     chiaki_source = chiaki_session.read_text(encoding="utf-8")
