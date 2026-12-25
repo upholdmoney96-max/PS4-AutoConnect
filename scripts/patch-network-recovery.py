@@ -439,13 +439,13 @@ def main() -> None:
     )
     replace_once(
         chiaki_session,
-        "\t\terr = holepunch_session_create_offer(session->holepunch_session);\n"
+        "\t\tChiakiErrorCode err = holepunch_session_create_offer(session->holepunch_session);\n"
         "\t\tif (err != CHIAKI_ERR_SUCCESS)\n"
         "\t\t{\n"
         "\t\t\tCHIAKI_LOGE(session->log, \"!! Failed to create offer msg for data connection\");\n"
         "\t\t\tCHECK_STOP(quit_ctrl);\n"
         "\t\t}\n",
-        "\t\terr = holepunch_session_create_offer(session->holepunch_session);\n"
+        "\t\tChiakiErrorCode err = holepunch_session_create_offer(session->holepunch_session);\n"
         "\t\tif (err != CHIAKI_ERR_SUCCESS)\n"
         "\t\t{\n"
         "\t\t\tCHIAKI_LOGE(session->log, \"Failed to create PSN data connection offer: %s\", chiaki_error_string(err));\n"
