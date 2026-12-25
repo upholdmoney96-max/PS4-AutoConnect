@@ -223,6 +223,58 @@ def main() -> None:
     assert "session: quit route=%s reason=%d (0x%08x)" in real_source
     assert "Falha na conexão %s (Chiaki %d / 0x%08X)" in real_source
 
+    # The detached PSN handshake worker and the UI/watchdog share these flags.
+    # Guard every transition with the same mutex used by psn_cancelled() so a
+    # watchdog cancellation cannot race the worker's final handoff to a session.
+    replace_once(
+        real,
+        "    g_psn_cancel = false;\n"
+        "    g_psn_connect_active = true;\n"
+        "    SDL_Thread *t = SDL_CreateThread(psn_conn_thread, \"psn-connect\", job);\n"
+        "    if (!t) {\n"
+        "        g_psn_connect_active = false;\n",
+        "    if (g_lock) SDL_LockMutex(g_lock);\n"
+        "    g_psn_cancel = false;\n"
+        "    g_psn_connect_active = true;\n"
+        "    if (g_lock) SDL_UnlockMutex(g_lock);\n"
+        "    SDL_Thread *t = SDL_CreateThread(psn_conn_thread, \"psn-connect\", job);\n"
+        "    if (!t) {\n"
+        "        if (g_lock) SDL_LockMutex(g_lock);\n"
+        "        g_psn_connect_active = false;\n"
+        "        if (g_lock) SDL_UnlockMutex(g_lock);\n",
+        "PSN worker state publication",
+    )
+    replace_once(
+        real,
+        "    lib_init();\n"
+        "    if (g_session_active || g_psn_connect_active || !host || !stream) return false;\n",
+        "    lib_init();\n"
+        "    bool busy;\n"
+        "    if (g_lock) SDL_LockMutex(g_lock);\n"
+        "    busy = g_session_active || g_psn_connect_active;\n"
+        "    if (g_lock) SDL_UnlockMutex(g_lock);\n"
+        "    if (busy || !host || !stream) return false;\n",
+        "session start busy-state snapshot",
+    )
+    replace_once(
+        real,
+        "void session_stop(void) {\n"
+        "    if (g_psn_connect_active) { /* the worker cleans itself up and stops the session if it got one */\n"
+        "        g_psn_cancel = true;\n"
+        "        return;\n"
+        "    }\n"
+        "    if (!g_session_active) return;\n",
+        "void session_stop(void) {\n"
+        "    bool connecting, active;\n"
+        "    if (g_lock) SDL_LockMutex(g_lock);\n"
+        "    connecting = g_psn_connect_active;\n"
+        "    active = g_session_active;\n"
+        "    if (connecting) g_psn_cancel = true;\n"
+        "    if (g_lock) SDL_UnlockMutex(g_lock);\n"
+        "    if (connecting || !active) return;\n",
+        "race-free PSN cancellation and session stop",
+    )
+
     updated = app.read_text(encoding="utf-8")
     for expected in [
         "LAN_CONNECT_STALL_MS 20000u",
@@ -236,6 +288,8 @@ def main() -> None:
     ]:
         assert expected in updated, f"Missing connection recovery guard: {expected}"
     assert updated.count("conn_attempt_mark();") >= 4
+    assert "busy = g_session_active || g_psn_connect_active;" in real_source
+    assert "if (connecting) g_psn_cancel = true;" in real_source
     print("Play network recovery: any unmapped LAN startup failure gets one saved-PSN fallback; raw Chiaki reason is logged; stalled handshakes exit Connecting.")
 
 
