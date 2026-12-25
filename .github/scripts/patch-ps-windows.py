@@ -44,6 +44,14 @@ replace_once("gui/src/main.cpp",
              'QGuiApplication::setApplicationDisplayName(QString("chiaki-ng:%1").arg(settings.GetCurrentProfile()));',
              'QGuiApplication::setApplicationDisplayName(QString("PS — %1").arg(settings.GetCurrentProfile()));')
 
+# The upstream Windows helper still hard-codes MINGW64 in one install path.
+replace_once("scripts/build-libplacebo-windows.sh",
+             "meson setup --prefix /mingw64",
+             "meson setup --prefix /ucrt64")
+replace_once("scripts/deploy-windows-msys2.sh",
+             '"$msys_prefix/mingw64/bin"',
+             '"$msys_prefix/bin"')
+
 # The HD Graphics 4600 generation is not a safe Vulkan-first target.
 # OpenGL is an officially supported renderer in chiaki-ng and is our
 # compatibility-first default; users can change it later in Settings.
