@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Apply the PS Windows Edition branding and conservative defaults to chiaki-ng.
+
+The upstream source is pinned by the build workflow. The patch is intentionally
+fail-fast: a changed upstream anchor stops the build rather than silently
+shipping a partially branded or incorrectly configured binary.
+"""
+from pathlib import Path
+import sys
+
+ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.cwd()
+
+def replace_once(rel: str, old: str, new: str) -> None:
+    path = ROOT / rel
+    if not path.is_file():
+        raise SystemExit(f"Required upstream file is missing: {rel}")
+    data = path.read_text(encoding="utf-8")
+    if new in data and old not in data:
+        return
+    count = data.count(old)
+    if count != 1:
+        raise SystemExit(
+            f"Unexpected upstream source in {rel}: expected one anchor, found {count}: {old!r}"
+        )
+    path.write_text(data.replace(old, new, 1), encoding="utf-8", newline="\n")
+
+# Isolate user settings from upstream Chiaki/chiaki-ng installations.
+replace_once("gui/src/main.cpp",
+             'QGuiApplication::setOrganizationName("Chiaki");',
+             'QGuiApplication::setOrganizationName("PS");')
+replace_once("gui/src/main.cpp",
+             'QGuiApplication::setApplicationName("Chiaki");',
+             'QGuiApplication::setApplicationName("PS");')
+replace_once("gui/src/main.cpp",
+             'QGuiApplication::setApplicationDisplayName("chiaki-ng");',
+             'QGuiApplication::setApplicationDisplayName("PS — Remote Play");')
+replace_once("gui/src/main.cpp",
+             'QGuiApplication::setDesktopFileName("chiaki-ng");',
+             'QGuiApplication::setDesktopFileName("PS");')
+replace_once("gui/src/main.cpp",
+             'SDL_SetHint(SDL_HINT_APP_NAME, "chiaki-ng");',
+             'SDL_SetHint(SDL_HINT_APP_NAME, "PS");')
+replace_once("gui/src/main.cpp",
+             'QGuiApplication::setApplicationDisplayName(QString("chiaki-ng:%1").arg(settings.GetCurrentProfile()));',
+             'QGuiApplication::setApplicationDisplayName(QString("PS — %1").arg(settings.GetCurrentProfile()));')
+
+# The HD Graphics 4600 generation is not a safe Vulkan-first target.
+# OpenGL is an officially supported renderer in chiaki-ng and is our
+# compatibility-first default; users can change it later in Settings.
+replace_once("gui/src/settings.cpp",
+             'static const RenderBackend render_backend_default = RenderBackend::Vulkan;',
+             'static const RenderBackend render_backend_default = RenderBackend::OpenGL;')
+
+# Prefer the lower-cost renderer preset on the notebook's integrated GPU.
+replace_once("gui/src/settings.cpp",
+             'static const PlaceboPreset placebo_preset_default = PlaceboPreset::HighQuality;',
+             'static const PlaceboPreset placebo_preset_default = PlaceboPreset::Fast;')
+
+# Replace visible product wording in QML only. C++ types and the upstream
+# Qt module name are deliberately kept intact to avoid breaking imports.
+qml_root = ROOT / "gui/src/qml"
+for qml in qml_root.rglob("*.qml"):
+    data = qml.read_text(encoding="utf-8")
+    updated = data.replace("chiaki-ng", "PS")
+    if updated != data:
+        qml.write_text(updated, encoding="utf-8", newline="\n")
+
+# Product metadata embedded in the Windows executable.
+rc = ROOT / "gui/chiaking.rc.in"
+if rc.exists():
+    data = rc.read_text(encoding="utf-8")
+    data = data.replace('"chiaki-ng"', '"PS Remote Play"')
+    data = data.replace('"chiaki"', '"PS"')
+    rc.write_text(data, encoding="utf-8", newline="\n")
+
+# Inno Setup installer: distinct AppId, folder, shortcuts, and product name.
+iss_path = ROOT / "scripts/chiaki-ng.iss"
+if not iss_path.is_file():
+    raise SystemExit("Required upstream installer script is missing: scripts/chiaki-ng.iss")
+iss = iss_path.read_text(encoding="utf-8")
+iss = iss.replace('#define MyAppName "chiaki-ng"', '#define MyAppName "PS"')
+iss = iss.replace('#define MyAppPublisher "Street Pea"', '#define MyAppPublisher "PS Project"')
+iss = iss.replace('#define MyAppURL "https://chiaki-ng.github.io/chiaki-ng/"',
+                  '#define MyAppURL "https://github.com/upholdmoney96-max/PS4-AutoConnect"')
+iss = iss.replace('#define MyAppPath "..\\chiaki-ng-Win"', '#define MyAppPath "..\\PS-Windows"')
+iss = iss.replace('AppId={{A329DCDE-074D-4C82-959A-3CFAC9A26B1F}',
+                  'AppId={{9F7E3B6A-4D1C-4C8A-9A21-6F8D2C0E5174}')
+iss = iss.replace('ArchitecturesAllowed=x64compatible', 'ArchitecturesAllowed=x64')
+iss = iss.replace('ArchitecturesInstallIn64BitMode=x64compatible', 'ArchitecturesInstallIn64BitMode=x64')
+iss = iss.replace('OutputBaseFilename=chiaki-ng-windows-installer',
+                  'OutputBaseFilename=PS-Windows-x64-Setup')
+if 'AppId={{9F7E3B6A-4D1C-4C8A-9A21-6F8D2C0E5174}' not in iss:
+    raise SystemExit("Could not isolate the PS Windows installer AppId")
+iss_path.write_text(iss, encoding="utf-8", newline="\n")
+
+# Original PS monogram. It is not the Sony PlayStation logo.
+logo = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1688ff"/><stop offset="1" stop-color="#0647b8"/></linearGradient></defs>
+<rect x="22" y="22" width="468" height="468" rx="112" fill="#080d19"/>
+<rect x="25" y="25" width="462" height="462" rx="108" fill="none" stroke="#24334f" stroke-width="6"/>
+<circle cx="256" cy="238" r="166" fill="url(#g)"/>
+<circle cx="256" cy="238" r="145" fill="#0a1222"/>
+<path d="M170 150h103c52 0 79 27 79 72s-29 72-79 72h-48v76h-55V150zm55 48v48h46c18 0 27-8 27-24s-9-24-27-24h-46z" fill="#f4f8ff"/>
+<path d="M346 317c-20 23-49 36-88 36-29 0-58-7-82-21l24-43c18 10 37 16 58 16 19 0 29-5 29-14 0-8-7-12-38-19-49-11-68-27-68-57 0-35 31-59 81-59 28 0 53 6 75 18l-22 43c-17-9-34-14-52-14-17 0-26 5-26 13 0 8 8 12 38 18 49 10 69 26 69 58 0 16-6 30-18 41z" fill="#1688ff" opacity=".95"/>
+<text x="256" y="448" text-anchor="middle" fill="#dce8ff" font-family="Segoe UI,Arial,sans-serif" font-size="31" font-weight="700" letter-spacing="9">REMOTE PLAY</text>
+</svg>
+"""
+for rel in ("gui/res/chiaking.svg", "gui/res/chiaking-logo.svg",
+            "gui/res/chiaking-logo-white.svg", "gui/res/chiaki.svg"):
+    p = ROOT / rel
+    if not p.exists():
+        raise SystemExit(f"Expected icon resource not found: {rel}")
+    p.write_text(logo, encoding="utf-8", newline="\n")
+
+# Generate a small PNG-in-ICO icon using the standard library (no Pillow).
+# This keeps the Windows installer and executable icon aligned with the PS UI.
+import struct, zlib
+W = H = 128
+pixels = bytearray()
+for y in range(H):
+    pixels.append(0)  # PNG filter: None
+    for x in range(W):
+        dx, dy = x - 63.5, y - 63.5
+        r = (dx*dx + dy*dy) ** 0.5
+        if r < 57:
+            if r > 51:
+                rgba = (32, 136, 255, 255)
+            else:
+                # dark center with a blue PS monogram formed by broad diagonal bars
+                blue = ((35 <= x <= 48 and 30 <= y <= 90) or
+                        (35 <= y <= 43 and 35 <= x <= 87) or
+                        (76 <= y <= 85 and 35 <= x <= 87) or
+                        (35 <= x <= 87 and 77 <= y <= 89 and y < 85))
+                rgba = (18, 112, 232, 255) if blue else (9, 16, 30, 255)
+        else:
+            rgba = (0, 0, 0, 0)
+        pixels.extend((rgba[0], rgba[1], rgba[2], rgba[3]))
+def chunk(kind, payload):
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff)
+png = (b"\x89PNG\r\n\x1a\n" +
+       chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)) +
+       chunk(b"IDAT", zlib.compress(bytes(pixels), 9)) +
+       chunk(b"IEND", b""))
+ico = struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(png), 22) + png
+(ROOT / "gui/chiaking.ico").write_bytes(ico)
+
+print("PS Windows patch applied: branding, isolated profile, OpenGL/Fast defaults, x64 installer.")
