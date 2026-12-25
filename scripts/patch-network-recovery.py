@@ -258,6 +258,286 @@ def main() -> None:
         "\t\t}\n",
         "PSN RUDP COOKIE quit reason",
     )
+
+    # PSN registration is part of the connection handshake. The old 10-second
+    # wait canceled slower but valid RUDP registration attempts. Worse, the
+    # session mutex stayed locked while regist_fini() joined a callback that
+    # itself needs that mutex. Extend the bounded wait and release the mutex
+    # before stopping/joining the registration worker.
+    regist_timeout = (
+        "#define SESSION_EXPECT_CTRL_START_MS    10000\n"
+    )
+    replace_once(
+        chiaki_session,
+        regist_timeout,
+        regist_timeout + "#define SESSION_EXPECT_PSN_REGIST_MS    60000 /* PSN holepunch + RUDP registration can be slower */\n",
+        "PSN registration timeout constant",
+    )
+
+    # Preserve the original error: CHECK_STOP used to overwrite PSN_REGIST_FAILED
+    # with STOPPED whenever the registration callback requested session shutdown.
+    slash = chr(92)
+    nl = "\n"
+    check_before = (
+        "#define CHECK_STOP(quit_label) do { " + slash + nl
+        + "\tif(session->should_stop) " + slash + nl
+        + "\t{ " + slash + nl
+        + "\t\tsession->quit_reason = CHIAKI_QUIT_REASON_STOPPED; " + slash + nl
+        + "\t\tQUIT(quit_label); " + slash + nl
+        + "\t} } while(0)"
+    )
+    check_after = (
+        "#define CHECK_STOP(quit_label) do { " + slash + nl
+        + "\tif(session->should_stop) " + slash + nl
+        + "\t{ " + slash + nl
+        + "\t\tif(session->quit_reason == CHIAKI_QUIT_REASON_NONE) " + slash + nl
+        + "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_STOPPED; " + slash + nl
+        + "\t\tQUIT(quit_label); " + slash + nl
+        + "\t} } while(0)"
+    )
+    replace_once(chiaki_session, check_before, check_after, "preserve PSN failure reason on stop")
+
+    # Check the registration worker result, distinguish timeout from a user stop,
+    # and never join its callback while holding session->state_mutex.
+    replace_once(
+        chiaki_session,
+        "\t\tchiaki_regist_start(&regist, session->log, &info, regist_cb, session);\n"
+        "\t\tchiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex, 10000, session_check_state_pred_regist, session);\n"
+        "\t\tchiaki_regist_stop(&regist);\n"
+        "\t\tchiaki_regist_fini(&regist);\n"
+        "\t\tCHECK_STOP(quit);\n",
+        "\t\tChiakiErrorCode regist_start_err = chiaki_regist_start(&regist, session->log, &info, regist_cb, session);\n"
+        "\t\tif(regist_start_err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\t{\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_PSN_REGIST_FAILED;\n"
+        "\t\t\tif(!session->quit_reason_str)\n"
+        "\t\t\t{\n"
+        "\t\t\t\tchar reason[160];\n"
+        "\t\t\t\tsnprintf(reason, sizeof(reason), \"PSN registration worker failed to start: %s\", chiaki_error_string(regist_start_err));\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(reason);\n"
+        "\t\t\t}\n"
+        "\t\t\tQUIT(quit);\n"
+        "\t\t}\n"
+        "\t\tChiakiErrorCode regist_wait_err = chiaki_cond_timedwait_pred(&session->state_cond, &session->state_mutex, SESSION_EXPECT_PSN_REGIST_MS, session_check_state_pred_regist, session);\n"
+        "\t\tif(regist_wait_err == CHIAKI_ERR_TIMEOUT && !session->psn_regist_succeeded && !session->should_stop && !session->ctrl_failed)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"PSN registration timed out after %u ms\", SESSION_EXPECT_PSN_REGIST_MS);\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_PSN_REGIST_FAILED;\n"
+        "\t\t\tif(!session->quit_reason_str)\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(\"PSN registration timed out waiting for the console\");\n"
+        "\t\t\tsession->should_stop = true;\n"
+        "\t\t}\n"
+        "\t\tchiaki_mutex_unlock(&session->state_mutex);\n"
+        "\t\tchiaki_regist_stop(&regist);\n"
+        "\t\tchiaki_regist_fini(&regist);\n"
+        "\t\tchiaki_mutex_lock(&session->state_mutex);\n"
+        "\t\tCHECK_STOP(quit);\n",
+        "bounded and mutex-safe PSN registration wait",
+    )
+
+    # A failed/canceled registration callback must not erase a more specific
+    # timeout or intentional stop reason.
+    replace_once(
+        chiaki_session,
+        "\t\tcase CHIAKI_REGIST_EVENT_TYPE_FINISHED_CANCELED:\n"
+        "\t\t\tCHIAKI_LOGI(session->log, \"PSN regist was canceled, exiting...\");\n"
+        "\t\t\tchiaki_mutex_lock(&session->state_mutex);\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_PSN_REGIST_FAILED;\n"
+        "\t\t\tsession->should_stop = true;\n"
+        "\t\t\tchiaki_mutex_unlock(&session->state_mutex);\n"
+        "\t\t\tchiaki_cond_signal(&session->state_cond);\n"
+        "\t\t\tbreak;\n",
+        "\t\tcase CHIAKI_REGIST_EVENT_TYPE_FINISHED_CANCELED:\n"
+        "\t\t\tCHIAKI_LOGI(session->log, \"PSN regist was canceled, exiting...\");\n"
+        "\t\t\tchiaki_mutex_lock(&session->state_mutex);\n"
+        "\t\t\tif(session->quit_reason == CHIAKI_QUIT_REASON_NONE)\n"
+        "\t\t\t\tsession->quit_reason = session->should_stop ? CHIAKI_QUIT_REASON_STOPPED : CHIAKI_QUIT_REASON_PSN_REGIST_FAILED;\n"
+        "\t\t\tif(session->quit_reason == CHIAKI_QUIT_REASON_PSN_REGIST_FAILED && !session->quit_reason_str)\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(\"PSN registration was canceled before completion\");\n"
+        "\t\t\tsession->should_stop = true;\n"
+        "\t\t\tchiaki_mutex_unlock(&session->state_mutex);\n"
+        "\t\t\tchiaki_cond_signal(&session->state_cond);\n"
+        "\t\t\tbreak;\n",
+        "preserve PSN registration cancellation semantics",
+    )
+    replace_once(
+        chiaki_session,
+        "\t\tcase CHIAKI_REGIST_EVENT_TYPE_FINISHED_FAILED:\n"
+        "\t\t\tCHIAKI_LOGI(session->log, \"PSN regist failed, exiting...\");\n"
+        "\t\t\tchiaki_mutex_lock(&session->state_mutex);\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_PSN_REGIST_FAILED;\n"
+        "\t\t\tsession->should_stop = true;\n"
+        "\t\t\tchiaki_mutex_unlock(&session->state_mutex);\n"
+        "\t\t\tchiaki_cond_signal(&session->state_cond);\n",
+        "\t\tcase CHIAKI_REGIST_EVENT_TYPE_FINISHED_FAILED:\n"
+        "\t\t\tCHIAKI_LOGI(session->log, \"PSN regist failed, exiting...\");\n"
+        "\t\t\tchiaki_mutex_lock(&session->state_mutex);\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_PSN_REGIST_FAILED;\n"
+        "\t\t\tif(!session->quit_reason_str)\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(\"PSN registration failed during the console handshake\");\n"
+        "\t\t\tsession->should_stop = true;\n"
+        "\t\t\tchiaki_mutex_unlock(&session->state_mutex);\n"
+        "\t\t\tchiaki_cond_signal(&session->state_cond);\n",
+        "PSN registration failure reason",
+    )
+
+    # A holepunch session cannot fall back to the LAN/TCP path if its control
+    # RUDP socket could not be initialized; fail at the real point of failure.
+    replace_once(
+        chiaki_session,
+        "\t\tif(!session->rudp)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"Initializing rudp failed\");\n"
+        "\t\t\tCHECK_STOP(quit);\n"
+        "\t\t}\n",
+        "\t\tif(!session->rudp)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"Initializing PSN control RUDP failed\");\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\n"
+        "\t\t\tif(!session->quit_reason_str)\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(\"PSN control socket could not initialize RUDP\");\n"
+        "\t\t\tQUIT(quit);\n"
+        "\t\t}\n",
+        "fail fast when PSN RUDP socket initialization fails",
+    )
+
+    # Assign stage-specific causes to PSN control/data startup failures that
+    # previously jumped to the quit label with CHIAKI_QUIT_REASON_NONE.
+    replace_once(
+        chiaki_session,
+        "\terr = chiaki_ctrl_start(&session->ctrl);\n"
+        "\tif(err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\tQUIT(quit);\n",
+        "\terr = chiaki_ctrl_start(&session->ctrl);\n"
+        "\tif(err != CHIAKI_ERR_SUCCESS)\n"
+        "\t{\n"
+        "\t\tsession->quit_reason = CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\n"
+        "\t\tif(!session->quit_reason_str)\n"
+        "\t\t{\n"
+        "\t\t\tchar reason[160];\n"
+        "\t\t\tsnprintf(reason, sizeof(reason), \"PSN control channel failed to start: %s\", chiaki_error_string(err));\n"
+        "\t\t\tsession->quit_reason_str = strdup(reason);\n"
+        "\t\t}\n"
+        "\t\tQUIT(quit);\n"
+        "\t}\n",
+        "control channel start error",
+    )
+    replace_once(
+        chiaki_session,
+        "\terr = chiaki_senkusha_init(&senkusha, session);\n"
+        "\tif(err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\tQUIT(quit_ctrl);\n",
+        "\terr = chiaki_senkusha_init(&senkusha, session);\n"
+        "\tif(err != CHIAKI_ERR_SUCCESS)\n"
+        "\t{\n"
+        "\t\tsession->quit_reason = CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED;\n"
+        "\t\tif(!session->quit_reason_str)\n"
+        "\t\t\tsession->quit_reason_str = strdup(\"PSN MTU negotiation could not be initialized\");\n"
+        "\t\tQUIT(quit_ctrl);\n"
+        "\t}\n",
+        "Senkusha initialization error",
+    )
+    replace_once(
+        chiaki_session,
+        "\t\terr = holepunch_session_create_offer(session->holepunch_session);\n"
+        "\t\tif (err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"!! Failed to create offer msg for data connection\");\n"
+        "\t\t\tCHECK_STOP(quit_ctrl);\n"
+        "\t\t}\n",
+        "\t\terr = holepunch_session_create_offer(session->holepunch_session);\n"
+        "\t\tif (err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"Failed to create PSN data connection offer: %s\", chiaki_error_string(err));\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_UNKNOWN;\n"
+        "\t\t\tif(!session->quit_reason_str)\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(\"PSN data connection offer could not be created\");\n"
+        "\t\t\tQUIT(quit_ctrl);\n"
+        "\t\t}\n",
+        "PSN data offer failure",
+    )
+    replace_once(
+        chiaki_session,
+        "\t\terr = chiaki_holepunch_session_punch_hole(session->holepunch_session, CHIAKI_HOLEPUNCH_PORT_TYPE_DATA);\n"
+        "\t\tif (err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"!! Failed to punch hole for data connection.\");\n"
+        "\t\t\tQUIT(quit_ctrl);\n"
+        "\t\t}\n",
+        "\t\terr = chiaki_holepunch_session_punch_hole(session->holepunch_session, CHIAKI_HOLEPUNCH_PORT_TYPE_DATA);\n"
+        "\t\tif (err != CHIAKI_ERR_SUCCESS)\n"
+        "\t\t{\n"
+        "\t\t\tCHIAKI_LOGE(session->log, \"PSN data holepunch failed: %s\", chiaki_error_string(err));\n"
+        "\t\t\tsession->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_UNKNOWN;\n"
+        "\t\t\tif(!session->quit_reason_str)\n"
+        "\t\t\t\tsession->quit_reason_str = strdup(\"PSN data connection could not be established\");\n"
+        "\t\t\tQUIT(quit_ctrl);\n"
+        "\t\t}\n",
+        "PSN data holepunch failure",
+    )
+    replace_once(
+        chiaki_session,
+        "\terr = chiaki_ecdh_init(&session->ecdh);\n"
+        "\tif(err != CHIAKI_ERR_SUCCESS)\n"
+        "\t{\n"
+        "\t\tCHIAKI_LOGE(session->log, \"Session failed to initialize ECDH\");\n"
+        "\t\tQUIT(quit_ctrl);\n"
+        "\t}\n",
+        "\terr = chiaki_ecdh_init(&session->ecdh);\n"
+        "\tif(err != CHIAKI_ERR_SUCCESS)\n"
+        "\t{\n"
+        "\t\tCHIAKI_LOGE(session->log, \"Session failed to initialize ECDH: %s\", chiaki_error_string(err));\n"
+        "\t\tsession->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_UNKNOWN;\n"
+        "\t\tif(!session->quit_reason_str)\n"
+        "\t\t\tsession->quit_reason_str = strdup(\"Remote Play media handshake could not be initialized\");\n"
+        "\t\tQUIT(quit_ctrl);\n"
+        "\t}\n",
+        "ECDH initialization error",
+    )
+
+    # Never emit the ambiguous NONE/0 quit event. This catch-all is deliberately
+    # last: specific code paths above retain their original Chiaki error reason.
+    replace_once(
+        chiaki_session,
+        "\nquit:\n\n\tCHIAKI_LOGI(session->log, \"Session has quit\");\n",
+        "\nquit:\n\n"
+        "\tif(session->quit_reason == CHIAKI_QUIT_REASON_NONE)\n"
+        "\t{\n"
+        "\t\tCHIAKI_LOGE(session->log, \"Session exited without a mapped quit reason; inspect the preceding handshake stage\");\n"
+        "\t\tsession->quit_reason = CHIAKI_QUIT_REASON_CTRL_UNKNOWN;\n"
+        "\t\tif(!session->quit_reason_str)\n"
+        "\t\t\tsession->quit_reason_str = strdup(\"Remote Play handshake ended before the control channel was established\");\n"
+        "\t}\n"
+        "\tCHIAKI_LOGI(session->log, \"Session has quit\");\n",
+        "nonzero fallback reason for unclassified session exits",
+    )
+
+    # The PSN registration path has its own RUDP INIT/COOKIE exchange in
+    # regist.c. 3.8.5 instrumented the later session request but missed this
+    # earlier exchange, which is the first one a PSN-only connection performs.
+    regist_source = root / "chiaki-ng/lib/src/regist.c"
+    replace_once(
+        regist_source,
+        "CHIAKI_LOGE(regist->log, \"REGIST - Failed to init rudp\");",
+        "CHIAKI_LOGE(regist->log, \"REGIST - Failed to init rudp: %s\", chiaki_error_string(err));",
+        "PSN registration RUDP INIT diagnostic",
+    )
+    replace_once(
+        regist_source,
+        "CHIAKI_LOGE(regist->log, \"REGIST - Failed to pass rudp cookie\");",
+        "CHIAKI_LOGE(regist->log, \"REGIST - Failed to pass rudp cookie: %s\", chiaki_error_string(err));",
+        "PSN registration RUDP COOKIE diagnostic",
+    )
+    replace_once(
+        regist_source,
+        "CHIAKI_LOGE(regist->log, \"Regist eventually failed\");",
+        "CHIAKI_LOGE(regist->log, \"Regist eventually failed: %s\", chiaki_error_string(err));",
+        "PSN registration response diagnostic",
+    )
+    regist_updated = regist_source.read_text(encoding="utf-8")
+    assert "REGIST - Failed to init rudp: %s" in regist_updated
+    assert "REGIST - Failed to pass rudp cookie: %s" in regist_updated
+
     chiaki_source = chiaki_session.read_text(encoding="utf-8")
     assert "PSN RUDP INIT failed: %s" in chiaki_source
     assert "PSN RUDP COOKIE failed: %s" in chiaki_source
