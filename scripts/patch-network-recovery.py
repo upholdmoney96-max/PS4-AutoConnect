@@ -565,7 +565,16 @@ def main() -> None:
     ]:
         assert expected in updated, f"Missing connection recovery guard: {expected}"
     assert updated.count("conn_attempt_mark();") >= 4
-    print("Play network recovery: any unmapped LAN startup failure gets one saved-PSN fallback; raw Chiaki reason is logged; stalled handshakes exit Connecting.")
+    regist_start = chiaki_source.index("ChiakiErrorCode regist_start_err =")
+    regist_wait = chiaki_source.index("ChiakiErrorCode regist_wait_err =", regist_start)
+    regist_unlock = chiaki_source.index("chiaki_mutex_unlock(&session->state_mutex);", regist_wait)
+    regist_stop = chiaki_source.index("chiaki_regist_stop(&regist);", regist_unlock)
+    regist_join = chiaki_source.index("chiaki_regist_fini(&regist);", regist_stop)
+    regist_relock = chiaki_source.index("chiaki_mutex_lock(&session->state_mutex);", regist_join)
+    assert regist_start < regist_wait < regist_unlock < regist_stop < regist_join < regist_relock
+    assert "regist_wait_err == CHIAKI_ERR_TIMEOUT" in chiaki_source
+    assert "chiaki_regist_start(&regist, session->log, &info, regist_cb, session);" in chiaki_source
+    print("Play PSN recovery: 60-second bounded registration wait, callback-safe worker join, preserved quit reasons, and concrete RUDP diagnostics.")
 
 
 if __name__ == "__main__":
