@@ -154,6 +154,7 @@ ico = struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32,
 
 
 # PS Windows UI and pinless automatic registration customization.
+import re
 main_qml = ROOT / "gui/src/qml/Main.qml"
 main_data = main_qml.read_text(encoding="utf-8")
 
@@ -164,24 +165,27 @@ def replace_qml_once(old: str, new: str) -> None:
         raise SystemExit(f"Unexpected Main.qml anchor: expected one match, found {count}: {old[:100]!r}")
     main_data = main_data.replace(old, new, 1)
 
-def replace_qml_block(start: str, end: str, replacement: str = "") -> None:
+def replace_qml_block(start_anchor: str, end_anchor: str, replacement: str = "") -> None:
     global main_data
-    if main_data.count(start) != 1 or main_data.count(end) != 1:
-        raise SystemExit(f"Unexpected Main.qml block: {start!r}")
-    a = main_data.index(start)
-    b = main_data.index(end, a + len(start))
+    if main_data.count(start_anchor) != 1 or main_data.count(end_anchor) != 1:
+        raise SystemExit(f"Unexpected Main.qml block anchors: {start_anchor!r}")
+    a = main_data.index(start_anchor)
+    b = main_data.index(end_anchor, a + len(start_anchor))
     if b < a:
-        raise SystemExit(f"Invalid Main.qml block boundaries: {start!r}")
+        raise SystemExit(f"Invalid Main.qml block boundaries: {start_anchor!r}")
     main_data = main_data[:a] + replacement + main_data[b:]
 
-replace_qml_once(
-    '        case Qt.Key_PageUp:\\n            if (hostsView.currentItem) hostsView.currentItem.setConsolePin();\\n            event.accepted = true;\\n            break;\\n',
-    ''
+# Remove the legacy keyboard shortcut for editing a stored console PIN.
+replace_qml_block("        case Qt.Key_PageUp:", "        case Qt.Key_PageDown:")
+
+# Replace the two-mode registration path with automatic PSN registration only.
+replace_qml_block(
+    "    function autoRegister(auto, host, ps5) {",
+    "    function openDisplaySettings() {",
+    "    function autoRegister() {\n        Chiaki.autoRegister();\n    }\n\n"
 )
-replace_qml_once(
-    '    function autoRegister(auto, host, ps5) {\\n        if(auto)\\n            Chiaki.autoRegister()\\n        else\\n            showRegistDialog(host, ps5);\\n    }',
-    '    function autoRegister() {\\n        Chiaki.autoRegister();\\n    }'
-)
+
+# Remove manual-IP and saved-console-PIN dialog entry points.
 replace_qml_block("    function showRegistDialog(host, ps5) {", "    function showSettingsDialog() {")
 replace_qml_block("    function showManualHostDialog() {", "    function showConfirmDialog(")
 replace_qml_block("    function showConsolePinDialog(consoleIndex) {", "    function showSteamShortcutDialog(")
@@ -220,11 +224,18 @@ new_registration_handler = """        function onRegistDialogRequested(host, ps5
         }"""
 replace_qml_once(old_registration_handler, new_registration_handler)
 
-replace_qml_block("    Component {\\n        id: manualHostDialogComponent", "    Component {\\n        id: settingsDialogComponent")
-replace_qml_block("    Component {\\n        id: consolePinDialogComponent", "    Component {\\n        id: steamShortcutDialogComponent")
-replace_qml_block("    Component {\\n        id: registDialogComponent", "    Component {\\n        id: controllerMappingDialogComponent")
+def remove_qml_component(identifier: str) -> None:
+    global main_data
+    pattern = r"    Component \{\n        id: " + re.escape(identifier) + r".*?(?=\n    Component \{)"
+    main_data, count = re.subn(pattern, "", main_data, count=1, flags=re.S)
+    if count != 1:
+        raise SystemExit(f"Could not remove QML component {identifier}; matches={count}")
 
-main_qml.write_text(main_data, encoding="utf-8", newline="\\n")
+remove_qml_component("manualHostDialogComponent")
+remove_qml_component("consolePinDialogComponent")
+remove_qml_component("registDialogComponent")
+
+main_qml.write_text(main_data, encoding="utf-8", newline="\n")
 
 # Use the independent PS home screen instead of the inherited Chiaki host list.
 from shutil import copyfile
