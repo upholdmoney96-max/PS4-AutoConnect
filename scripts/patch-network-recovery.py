@@ -26,7 +26,7 @@ def main() -> None:
         "#define WAKE_RESEND_MS   1000  /* the one-packet wake-up is resent (chiaki-ng gui/src/qmlbackend.cpp) */\n",
         "#define WAKE_RESEND_MS   1000  /* the one-packet wake-up is resent (chiaki-ng gui/src/qmlbackend.cpp) */\n"
         "#define LAN_CONNECT_STALL_MS 20000u /* switch route if LAN handshake makes no progress */\n"
-        "#define PSN_CONNECT_STALL_MS 45000u /* allow slower Internet/UPnP/holepunch stages */\n"
+        "#define PSN_CONNECT_STALL_MS 75000u /* allow slower Internet/UPnP/holepunch stages */\n"
         "#define CONNECT_HARD_TIMEOUT_MS 90000u /* progress cannot keep a dead handshake alive forever */\n",
         "connection watchdog thresholds",
     )
@@ -555,7 +555,7 @@ def main() -> None:
     updated = app.read_text(encoding="utf-8")
     for expected in [
         "LAN_CONNECT_STALL_MS 20000u",
-        "PSN_CONNECT_STALL_MS 45000u",
+        "PSN_CONNECT_STALL_MS 75000u",
         "CONNECT_HARD_TIMEOUT_MS 90000u",
         "static void conn_attempt_mark(void)",
         "static void connect_watch_tick(void)",
