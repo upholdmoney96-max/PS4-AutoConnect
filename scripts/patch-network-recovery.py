@@ -288,6 +288,7 @@ def main() -> None:
     ]:
         assert expected in updated, f"Missing connection recovery guard: {expected}"
     assert updated.count("conn_attempt_mark();") >= 4
+    real_source = real.read_text(encoding="utf-8")
     assert "busy = g_session_active || g_psn_connect_active;" in real_source
     assert "if (connecting) g_psn_cancel = true;" in real_source
     print("Play network recovery: any unmapped LAN startup failure gets one saved-PSN fallback; raw Chiaki reason is logged; stalled handshakes exit Connecting.")
