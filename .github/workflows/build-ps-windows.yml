@@ -1,0 +1,157 @@
+name: Build PS Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ps-windows-x64
+    paths:
+      - ".github/workflows/build-ps-windows.yml"
+      - ".github/scripts/patch-ps-windows.py"
+      - "windows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    name: Build PS for Windows 10/11 x64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: chiaki-ng
+
+    steps:
+      - name: Normalize Git line endings
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - name: Checkout PS build configuration
+        uses: actions/checkout@v7
+
+      - name: Checkout pinned Chiaki-NG source
+        uses: actions/checkout@v7
+        with:
+          repository: chiaki-ng/chiaki-ng
+          ref: def191b43e20712294dea77eab97b6696a145924
+          path: chiaki-ng
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup MSYS2 x64 toolchain and dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: mingw64
+          update: true
+          install: git diffutils
+          pacboy: >-
+            ca-certificates:p
+            cc:p
+            cmake:p
+            curl:p
+            fast_float:p
+            fftw:p
+            json-c:p
+            libevent:p
+            lcms2:p
+            libdovi:p
+            meson:p
+            miniupnpc:p
+            gcc:p
+            nasm:p
+            ninja:p
+            openssl:p
+            opus:p
+            pkgconf:p
+            protobuf:p
+            python:p
+            python-psutil:p
+            python-glad:p
+            python-jinja:p
+            python-pip:p
+            qt6-base:p
+            qt6-declarative:p
+            qt6-svg:p
+            qt6-tools:p
+            shaderc:p
+            speexdsp:p
+            spirv-cross:p
+            vulkan:p
+            vulkan-headers:p
+
+      - name: Install Python protobuf and archive tools
+        run: |
+          pip install protobuf
+          pacman -S git make unzip zip --noconfirm
+
+      - name: Apply PS identity and notebook compatibility profile
+        shell: pwsh
+        working-directory: .
+        run: |
+          python .github/scripts/patch-ps-windows.py chiaki-ng
+
+      - name: Build libplacebo
+        run: |
+          scripts/build-libplacebo-windows.sh
+
+      - name: Setup FFmpeg
+        run: |
+          curl -L -o ffmpeg-win64.zip https://github.com/streetpea/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-gpl-shared-9.0.zip
+          unzip -q ffmpeg-win64.zip
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/bin/." /mingw64/bin
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/include/." /mingw64/include
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/lib/." /mingw64/lib
+
+      - name: Build SDL2 compatibility and controller input
+        run: |
+          INSTALL_PREFIX=/mingw64 scripts/build-sdl2-compat.sh .
+          INSTALL_PREFIX=/mingw64 scripts/build-hidapi.sh .
+          cp /mingw64/lib/pkgconfig/sdl2-compat.pc /mingw64/lib/pkgconfig/sdl2.pc
+
+      - name: Configure PS native client
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCHIAKI_ENABLE_CLI=OFF \
+            -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \
+            -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF \
+            -DCHIAKI_ENABLE_FFMPEG_DECODER=ON
+
+      - name: Compile native Windows application
+        run: |
+          cmake --build build --config Release --clean-first --target chiaki
+
+      - name: Stage Windows runtime dependencies
+        run: |
+          ./scripts/deploy-windows-msys2.sh PS-Windows build/gui/chiaki.exe "${GITHUB_WORKSPACE}/chiaki-ng/build/third-party/cpp-steam-tools" /mingw64 gui/src/qml
+
+      - name: Create portable x64 package
+        run: |
+          zip -qr PS-Windows-x64-portable.zip PS-Windows
+
+      - name: Build Windows installer
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.9
+        with:
+          path: "chiaki-ng/scripts/chiaki-ng.iss"
+          options: /O+
+
+      - name: Verify build outputs
+        shell: pwsh
+        working-directory: .
+        run: |
+          if (!(Test-Path "chiaki-ng/PS-Windows-x64-Setup.exe")) { throw "Installer not found" }
+          if (!(Test-Path "chiaki-ng/PS-Windows-x64-portable.zip")) { throw "Portable package not found" }
+          Get-FileHash "chiaki-ng/PS-Windows-x64-Setup.exe" -Algorithm SHA256
+          Get-FileHash "chiaki-ng/PS-Windows-x64-portable.zip" -Algorithm SHA256
+
+      - name: Upload PS Windows x64 artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: PS-Windows-x64
+          path: |
+            chiaki-ng/PS-Windows-x64-Setup.exe
+            chiaki-ng/PS-Windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
