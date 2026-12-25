@@ -206,9 +206,10 @@ def main() -> None:
         "                    (unsigned int)event->quit.reason, reason_text);\n"
         "            if (local && event->quit.reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN)\n"
         "                reason = \"The console refused or did not answer: if it is on, pair it again with its PIN\";\n"
-        "            if (local && (!strcmp(reason_text, \"Unknown\") || !strcmp(reason_text, \"unknown\")))\n"
-        "                snprintf(ev.reason, sizeof(ev.reason), \"Falha na sessão local (Chiaki %d / 0x%08X)\",\n"
-        "                         (int)event->quit.reason, (unsigned int)event->quit.reason);\n"
+        "            if (!strcmp(reason_text, \"Unknown\") || !strcmp(reason_text, \"unknown\"))\n"
+        "                snprintf(ev.reason, sizeof(ev.reason), \"Falha na conexão %s (Chiaki %d / 0x%08X)\",\n"
+        "                         local ? \"LAN\" : \"PSN\", (int)event->quit.reason,\n"
+        "                         (unsigned int)event->quit.reason);\n"
         "            else\n"
         "                snprintf(ev.reason, sizeof(ev.reason), \"%s\", reason ? reason : \"Unknown\");\n"
         "            /* Any local startup failure may be a packet-loss/handshake failure. app.c\n"
@@ -220,7 +221,7 @@ def main() -> None:
     real_source = real.read_text(encoding="utf-8")
     assert "ev.unreachable = local;" in real_source
     assert "session: quit route=%s reason=%d (0x%08x)" in real_source
-    assert "Falha na sessão local (Chiaki %d / 0x%08X)" in real_source
+    assert "Falha na conexão %s (Chiaki %d / 0x%08X)" in real_source
 
     updated = app.read_text(encoding="utf-8")
     for expected in [
