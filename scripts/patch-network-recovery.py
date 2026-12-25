@@ -542,6 +542,15 @@ def main() -> None:
     assert "PSN RUDP INIT failed: %s" in chiaki_source
     assert "PSN RUDP COOKIE failed: %s" in chiaki_source
     assert "CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED" in chiaki_source
+    for expected in [
+        "SESSION_EXPECT_PSN_REGIST_MS    60000",
+        "PSN registration timed out waiting for the console",
+        "PSN control channel failed to start: %s",
+        "PSN data connection could not be established",
+        "Remote Play handshake ended before the control channel was established",
+        "if(session->quit_reason == CHIAKI_QUIT_REASON_NONE)",
+    ]:
+        assert expected in chiaki_source, f"Missing PSN recovery guard: {expected}"
 
     updated = app.read_text(encoding="utf-8")
     for expected in [
