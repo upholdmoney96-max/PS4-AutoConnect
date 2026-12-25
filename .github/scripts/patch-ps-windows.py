@@ -175,8 +175,7 @@ def replace_qml_block(start_anchor: str, end_anchor: str, replacement: str = "")
         raise SystemExit(f"Invalid Main.qml block boundaries: {start_anchor!r}")
     main_data = main_data[:a] + replacement + main_data[b:]
 
-# Remove the legacy keyboard shortcut for editing a stored console PIN.
-replace_qml_block("        case Qt.Key_PageUp:", "        case Qt.Key_PageDown:")
+# The PS MainView template has no stored-console-PIN keyboard shortcut.
 
 # Replace the two-mode registration path with automatic PSN registration only.
 replace_qml_block(
