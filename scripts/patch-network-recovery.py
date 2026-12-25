@@ -176,6 +176,52 @@ def main() -> None:
         "connection watchdog main-loop hook",
     )
 
+    # A local QUIT was previously considered recoverable only for two specific
+    # Chiaki enum values. Some PS4 rejection/handshake failures arrive as an
+    # unmapped UNKNOWN code, so the app showed "Could not connect / Unknown"
+    # and never tried the already-paired PSN route. Preserve the numeric cause
+    # in logs and allow exactly one LAN->PSN fallback for any startup QUIT.
+    real = root / "src/chiaki/session_real.c"
+    replace_once(
+        real,
+        "            const char *reason =\n"
+        "                event->quit.reason_str ? event->quit.reason_str : chiaki_quit_reason_string(event->quit.reason);\n"
+        "            /* A refused local session falls in the same reason as a console that never answered: an\n"
+        "             * unmapped application reason (0x80108bff is the console saying no) ends up as UNKNOWN,\n"
+        "             * like a connect that timed out. Both keep the PSN fallback (a quiet console may be\n"
+        "             * elsewhere), and the message names both because the app cannot tell them apart; the\n"
+        "             * reason code itself is in libchiaki's own log lines. */\n"
+        "            bool local = !g_session.holepunch_session;\n"
+        "            if (local && event->quit.reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN)\n"
+        "                reason = \"The console refused or did not answer: if it is on, pair it again with its PIN\";\n"
+        "            snprintf(ev.reason, sizeof(ev.reason), \"%s\", reason);\n"
+        "            ev.unreachable = local && (event->quit.reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_CONNECTION_REFUSED ||\n"
+        "                                       event->quit.reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN);\n",
+        "            const char *reason =\n"
+        "                event->quit.reason_str ? event->quit.reason_str : chiaki_quit_reason_string(event->quit.reason);\n"
+        "            bool local = !g_session.holepunch_session;\n"
+        "            const char *reason_text = reason && reason[0] ? reason : \"Unknown\";\n"
+        "            log_msg(\"session: quit route=%s reason=%d (0x%08x): %s\",\n"
+        "                    local ? \"LAN\" : \"PSN\", (int)event->quit.reason,\n"
+        "                    (unsigned int)event->quit.reason, reason_text);\n"
+        "            if (local && event->quit.reason == CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN)\n"
+        "                reason = \"The console refused or did not answer: if it is on, pair it again with its PIN\";\n"
+        "            if (local && (!strcmp(reason_text, \"Unknown\") || !strcmp(reason_text, \"unknown\")))\n"
+        "                snprintf(ev.reason, sizeof(ev.reason), \"Falha na sessão local (Chiaki %d / 0x%08X)\",\n"
+        "                         (int)event->quit.reason, (unsigned int)event->quit.reason);\n"
+        "            else\n"
+        "                snprintf(ev.reason, sizeof(ev.reason), \"%s\", reason ? reason : \"Unknown\");\n"
+        "            /* Any local startup failure may be a packet-loss/handshake failure. app.c\n"
+        "             * limits the PSN fallback to one attempt and only while CONNECTING. */\n"
+        "            ev.unreachable = local;\n",
+        "unmapped local QUIT recovery and raw error telemetry",
+    )
+
+    real_source = real.read_text(encoding="utf-8")
+    assert "ev.unreachable = local;" in real_source
+    assert "session: quit route=%s reason=%d (0x%08x)" in real_source
+    assert "Falha na sessão local (Chiaki %d / 0x%08X)" in real_source
+
     updated = app.read_text(encoding="utf-8")
     for expected in [
         "LAN_CONNECT_STALL_MS 20000u",
@@ -189,7 +235,7 @@ def main() -> None:
     ]:
         assert expected in updated, f"Missing connection recovery guard: {expected}"
     assert updated.count("conn_attempt_mark();") >= 4
-    print("Play network recovery: bounded LAN handshake, one saved-PSN fallback, PSN inactivity/hard timeout, and UI exit from stalled Connecting state.")
+    print("Play network recovery: any unmapped LAN startup failure gets one saved-PSN fallback; raw Chiaki reason is logged; stalled handshakes exit Connecting.")
 
 
 if __name__ == "__main__":
