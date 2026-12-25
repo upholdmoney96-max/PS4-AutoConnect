@@ -163,6 +163,7 @@ jobs:
           assert "REGIST - Failed to pass rudp cookie: %s" in regist_core
           home = Path("hotaru/src/ui/home.c").read_text(encoding="utf-8")
           assert "PS4 principal" in app and "any_list_succeeded" in session
+          assert "PSN_CONNECT_STALL_MS 75000u" in app and "CONNECT_HARD_TIMEOUT_MS 90000u" in app
           assert 'void ui_register_open(void) { register_open_at(REG_PSN); }' in register
           assert 'void ui_register_open(void) { register_open_at(REG_METHOD); }' not in register
           assert "Pair a PS5 or PS4 with its PIN, or sign in to PSN" not in home
