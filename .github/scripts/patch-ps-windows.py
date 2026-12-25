@@ -152,4 +152,86 @@ png = (b"\x89PNG\r\n\x1a\n" +
 ico = struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(png), 22) + png
 (ROOT / "gui/chiaking.ico").write_bytes(ico)
 
-print("PS Windows patch applied: branding, isolated profile, OpenGL/Fast defaults, x64 installer.")
+
+# PS Windows UI and pinless automatic registration customization.
+main_qml = ROOT / "gui/src/qml/Main.qml"
+main_data = main_qml.read_text(encoding="utf-8")
+
+def replace_qml_once(old: str, new: str) -> None:
+    global main_data
+    count = main_data.count(old)
+    if count != 1:
+        raise SystemExit(f"Unexpected Main.qml anchor: expected one match, found {count}: {old[:100]!r}")
+    main_data = main_data.replace(old, new, 1)
+
+def replace_qml_block(start: str, end: str, replacement: str = "") -> None:
+    global main_data
+    if main_data.count(start) != 1 or main_data.count(end) != 1:
+        raise SystemExit(f"Unexpected Main.qml block: {start!r}")
+    a = main_data.index(start)
+    b = main_data.index(end, a + len(start))
+    if b < a:
+        raise SystemExit(f"Invalid Main.qml block boundaries: {start!r}")
+    main_data = main_data[:a] + replacement + main_data[b:]
+
+replace_qml_once(
+    '        case Qt.Key_PageUp:\\n            if (hostsView.currentItem) hostsView.currentItem.setConsolePin();\\n            event.accepted = true;\\n            break;\\n',
+    ''
+)
+replace_qml_once(
+    '    function autoRegister(auto, host, ps5) {\\n        if(auto)\\n            Chiaki.autoRegister()\\n        else\\n            showRegistDialog(host, ps5);\\n    }',
+    '    function autoRegister() {\\n        Chiaki.autoRegister();\\n    }'
+)
+replace_qml_block("    function showRegistDialog(host, ps5) {", "    function showSettingsDialog() {")
+replace_qml_block("    function showManualHostDialog() {", "    function showConfirmDialog(")
+replace_qml_block("    function showConsolePinDialog(consoleIndex) {", "    function showSteamShortcutDialog(")
+
+old_registration_handler = """        function onRegistDialogRequested(host, ps5, duid) {
+            if(!duid)
+                showRegistDialog(host, ps5);
+            else
+            {
+                if(ps5)
+                    root.showConfirmDialog(qsTr("Registration Type"), qsTr("Would you like to use automatic registration?"), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
+                else
+                    root.showConfirmDialog(qsTr("Registration Type"), qsTr("Would you like to use automatic registration (must be main PS4 console registered to your PSN)?"), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
+            }
+        }"""
+new_registration_handler = """        function onRegistDialogRequested(host, ps5, duid) {
+            if (!Chiaki.settings.psnRefreshToken || !Chiaki.settings.psnAccountId) {
+                root.showConfirmDialog(
+                    qsTr("Vincular conta PlayStation Network"),
+                    qsTr("Para fazer o primeiro vínculo sem código, conecte sua conta PSN uma única vez. No PS4, ele precisa estar definido como seu PS4 principal."),
+                    () => root.showPSNTokenDialog(false, false)
+                );
+                return;
+            }
+
+            if (!duid) {
+                Chiaki.refreshPsnToken();
+                root.showInfoDialog(
+                    qsTr("Sincronizando consoles"),
+                    qsTr("O console foi encontrado na rede local. A lista da PSN está sendo atualizada para habilitar o vínculo automático sem código. Quando a sincronização terminar, selecione o console novamente.")
+                );
+                return;
+            }
+
+            root.autoRegister();
+        }"""
+replace_qml_once(old_registration_handler, new_registration_handler)
+
+replace_qml_block("    Component {\\n        id: manualHostDialogComponent", "    Component {\\n        id: settingsDialogComponent")
+replace_qml_block("    Component {\\n        id: consolePinDialogComponent", "    Component {\\n        id: steamShortcutDialogComponent")
+replace_qml_block("    Component {\\n        id: registDialogComponent", "    Component {\\n        id: controllerMappingDialogComponent")
+
+main_qml.write_text(main_data, encoding="utf-8", newline="\\n")
+
+# Use the independent PS home screen instead of the inherited Chiaki host list.
+from shutil import copyfile
+repo_root = Path(__file__).resolve().parents[2]
+ui_source = repo_root / "windows" / "ui" / "MainView.qml"
+if not ui_source.is_file():
+    raise SystemExit("PS Windows MainView.qml template is missing")
+copyfile(ui_source, ROOT / "gui/src/qml/MainView.qml")
+
+print("PS Windows patch applied: PS interface, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast defaults.")
