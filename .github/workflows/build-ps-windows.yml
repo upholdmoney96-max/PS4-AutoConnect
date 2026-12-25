@@ -45,7 +45,7 @@ jobs:
       - name: Setup MSYS2 x64 toolchain and dependencies
         uses: msys2/setup-msys2@v2
         with:
-          msystem: mingw64
+          msystem: UCRT64
           update: true
           install: git diffutils
           pacboy: >-
@@ -102,15 +102,15 @@ jobs:
         run: |
           curl -L -o ffmpeg-win64.zip https://github.com/streetpea/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-gpl-shared-9.0.zip
           unzip -q ffmpeg-win64.zip
-          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/bin/." /mingw64/bin
-          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/include/." /mingw64/include
-          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/lib/." /mingw64/lib
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/bin/." /ucrt64/bin
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/include/." /ucrt64/include
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/lib/." /ucrt64/lib
 
       - name: Build SDL2 compatibility and controller input
         run: |
-          INSTALL_PREFIX=/mingw64 scripts/build-sdl2-compat.sh .
-          INSTALL_PREFIX=/mingw64 scripts/build-hidapi.sh .
-          cp /mingw64/lib/pkgconfig/sdl2-compat.pc /mingw64/lib/pkgconfig/sdl2.pc
+          INSTALL_PREFIX=/ucrt64 scripts/build-sdl2-compat.sh .
+          INSTALL_PREFIX=/ucrt64 scripts/build-hidapi.sh .
+          cp /ucrt64/lib/pkgconfig/sdl2-compat.pc /ucrt64/lib/pkgconfig/sdl2.pc
 
       - name: Configure PS native client
         run: |
@@ -126,7 +126,7 @@ jobs:
 
       - name: Stage Windows runtime dependencies
         run: |
-          ./scripts/deploy-windows-msys2.sh PS-Windows build/gui/chiaki.exe "${GITHUB_WORKSPACE}/chiaki-ng/build/third-party/cpp-steam-tools" /mingw64 gui/src/qml
+          ./scripts/deploy-windows-msys2.sh PS-Windows build/gui/chiaki.exe "${GITHUB_WORKSPACE}/chiaki-ng/build/third-party/cpp-steam-tools" /ucrt64 gui/src/qml
 
       - name: Create portable x64 package
         run: |
