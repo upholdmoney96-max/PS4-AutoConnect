@@ -52,3 +52,11 @@ O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respecti
 - Record the original Chiaki reason text and numeric code in the log; display a useful code-bearing explanation instead of a bare `Unknown` for unmapped local failures.
 - Add a bounded connection watchdog: after 20 seconds without LAN handshake progress, try the saved PSN route once when available; PSN receives a longer inactivity window and a 90-second hard limit.
 - Keep the streaming decoder, codec negotiation, LAN discovery and PSN authentication paths intact. Host/build checks still cannot substitute for testing on the LG TV and the home network.
+
+
+## Play 3.8.5 — PSN RUDP error handling
+
+- Fix the Chiaki PSN control-channel RUDP INIT/COOKIE failure path: it previously returned an error while leaving the quit reason at `NONE` (numeric code 0).
+- Map an actual RUDP connection failure to `CTRL_CONNECT_FAILED` and preserve the concrete Chiaki network error text (for example, timeout/cancel) in the session event and log.
+- Treat an intentional cancellation as `STOPPED`, not as a connection error.
+- This corrects the false `Chiaki 0 / 0x00000000` diagnostic and exposes the actual PSN control-path failure. A successful build still needs a real connection test on the TV.
