@@ -60,3 +60,13 @@ O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respecti
 - Map an actual RUDP connection failure to `CTRL_CONNECT_FAILED` and preserve the concrete Chiaki network error text (for example, timeout/cancel) in the session event and log.
 - Treat an intentional cancellation as `STOPPED`, not as a connection error.
 - This corrects the false `Chiaki 0 / 0x00000000` diagnostic and exposes the actual PSN control-path failure. A successful build still needs a real connection test on the TV.
+
+
+## Play 3.8.6 — PSN connection recovery
+
+- Extend the PSN holepunch/RUDP registration wait from 10 to 60 seconds; the app-level watchdog still bounds the overall connection attempt.
+- Release the Chiaki session mutex before stopping and joining the registration worker, preventing its callback from deadlocking against the session thread.
+- Preserve PSN registration failures separately from intentional cancellation, and report a specific reason for previously unmapped session exits.
+- Fail immediately when the PSN control RUDP socket cannot initialize; add stage-specific diagnostics for control-channel, data-holepunch, MTU and ECDH startup failures.
+- Log concrete Chiaki error text for PSN registration RUDP INIT/COOKIE and response failures.
+- This source-level correction still requires a real connection test on the LG TV and PS4 Pro.
