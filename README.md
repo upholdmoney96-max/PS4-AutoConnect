@@ -52,3 +52,11 @@ O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respecti
 - Record the original Chiaki reason text and numeric code in the log; display a useful code-bearing explanation instead of a bare `Unknown` for unmapped local failures.
 - Add a bounded connection watchdog: after 20 seconds without LAN handshake progress, try the saved PSN route once when available; PSN receives a longer inactivity window and a 90-second hard limit.
 - Keep the streaming decoder, codec negotiation, LAN discovery and PSN authentication paths intact. Host/build checks still cannot substitute for testing on the LG TV and the home network.
+
+
+## Play 3.8.5 — PSN cancellation safety
+
+- Synchronize the detached PSN handshake worker's cancellation flag and busy/session state with the shared session mutex.
+- Snapshot the busy state under lock before starting another session, preventing an overlapping connection attempt during worker handoff.
+- Keep the 3.8.4 LAN-to-PSN fallback, reason-code diagnostics, and bounded handshake watchdog.
+- This is a concurrency-safety change; actual behavior still requires validation on the LG TV and the user's network.
