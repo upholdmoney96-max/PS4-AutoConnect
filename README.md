@@ -44,3 +44,11 @@ O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respecti
 - Record and surface the effective kernel-reported UDP `SO_RCVBUF` value and report when the TV kernel caps the requested buffer.
 - Preserve the existing 4 MiB receive-buffer request, 5% packet-loss policy, FEC recovery, IDR requests, automatic profile downgrade, PSN authentication and LAN discovery.
 - This release requires real gameplay validation on the target LG webOS TV; build and host regression results do not establish a measured FPS or latency gain.
+
+
+## Play 3.8.4 — network connection recovery
+
+- Treat any unrecognized local-session failure during connection startup as eligible for one fallback attempt through the console's already-paired PSN route. The route preference is not permanently changed.
+- Record the original Chiaki reason text and numeric code in the log; display a useful code-bearing explanation instead of a bare `Unknown` for unmapped local failures.
+- Add a bounded connection watchdog: after 20 seconds without LAN handshake progress, try the saved PSN route once when available; PSN receives a longer inactivity window and a 90-second hard limit.
+- Keep the streaming decoder, codec negotiation, LAN discovery and PSN authentication paths intact. Host/build checks still cannot substitute for testing on the LG TV and the home network.
