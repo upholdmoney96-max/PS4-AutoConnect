@@ -64,7 +64,7 @@ O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respecti
 
 ## Play 3.8.6 — PSN connection recovery
 
-- Extend the PSN holepunch/RUDP registration wait from 10 to 60 seconds; the app-level watchdog still bounds the overall connection attempt.
+- Extend the PSN holepunch/RUDP registration wait from 10 to 60 seconds; align the PSN inactivity watchdog at 75 seconds and retain a 90-second hard limit for the whole attempt.
 - Release the Chiaki session mutex before stopping and joining the registration worker, preventing its callback from deadlocking against the session thread.
 - Preserve PSN registration failures separately from intentional cancellation, and report a specific reason for previously unmapped session exits.
 - Fail immediately when the PSN control RUDP socket cannot initialize; add stage-specific diagnostics for control-channel, data-holepunch, MTU and ECDH startup failures.
