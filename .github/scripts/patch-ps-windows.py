@@ -77,7 +77,8 @@ replace_once("gui/src/settings.cpp",
 # frame-thread queue; hardware decoding paths ignore this software-thread tuning.
 replace_once("lib/src/ffmpegdecoder.c",
              "#include <libavutil/pixdesc.h>",
-             "#include <libavutil/pixdesc.h>\\n#include <libavutil/cpu.h>")
+             """#include <libavutil/pixdesc.h>
+#include <libavutil/cpu.h>""")
 replace_once("lib/src/ffmpegdecoder.c",
              """\tif(!decoder->codec_context)
 \t{
