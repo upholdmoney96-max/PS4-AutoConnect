@@ -72,6 +72,12 @@ replace_once("gui/src/settings.cpp",
              'return settings.value("settings/hw_decoder", "auto").toString();',
              'return settings.value("settings/hw_decoder", "none").toString();')
 
+# Migrate an older PS installation that already stored the previous "auto"
+# default. Keep explicit hardware decoder choices intact.
+replace_once("gui/src/settings.cpp",
+             "MigrateSettings(&settings);",
+             'MigrateSettings(&settings);\\n\\tif (!settings.contains("settings/hw_decoder") || settings.value("settings/hw_decoder").toString() == "auto")\\n\\t\\tsettings.setValue("settings/hw_decoder", "none");')
+
 # Replace visible product wording in QML only. C++ types and the upstream
 # Qt module name are deliberately kept intact to avoid breaking imports.
 qml_root = ROOT / "gui/src/qml"
