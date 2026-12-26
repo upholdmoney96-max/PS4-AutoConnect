@@ -76,28 +76,40 @@ replace_once("gui/src/settings.cpp",
 # device name before StreamSession passes the value into FFmpeg.
 replace_once("gui/src/qmlbackend.cpp",
              "QStringList availableDecoders = settings_qml->availableDecoders();",
-             "QStringList availableDecoders = settings_qml->availableDecoders();\n    if (session_info.hw_decoder == \"none\")\n        session_info.hw_decoder.clear();")
+             """QStringList availableDecoders = settings_qml->availableDecoders();
+    if (session_info.hw_decoder == "none")
+        session_info.hw_decoder.clear();""")
 
-# Migrate an older PS installation that already stored the previous "auto"
-# default. Keep explicit hardware decoder choices intact.
+# Migrate older PS installations from the previous "auto" default to software.
+# Do not overwrite an explicit decoder choice made by the user.
 replace_once("gui/src/settings.cpp",
              "MigrateSettings(&settings);",
-             "MigrateSettings(&settings);" + "\n\\tif (!settings.contains(\"settings/hw_decoder\") || settings.value(\"settings/hw_decoder\").toString() == \"auto\")" + "\n\\t\\tsettings.setValue(\"settings/hw_decoder\", \"none\");")
+             """MigrateSettings(&settings);
+    if (!settings.contains("settings/hw_decoder") ||
+        settings.value("settings/hw_decoder").toString() == "auto")
+        settings.setValue("settings/hw_decoder", "none");""")
 
-# Persist settings immediately through QSettings::sync() when the user
-# presses the explicit Save button in the settings panel.
+# Add an explicit settings flush operation, backed by QSettings::sync().
 replace_once("gui/include/qmlsettings.h",
              "    Q_INVOKABLE void deleteRegisteredHost(int index);",
-             "    Q_INVOKABLE void saveSettings();\n    Q_INVOKABLE void deleteRegisteredHost(int index);")
+             """    Q_INVOKABLE void saveSettings();
+    Q_INVOKABLE void deleteRegisteredHost(int index);""")
 replace_once("gui/src/qmlsettings.cpp",
              "void QmlSettings::setSettings(Settings *new_settings)",
-             "void QmlSettings::saveSettings()\n{\n    if (settings)\n        settings->Sync();\n}\n\nvoid QmlSettings::setSettings(Settings *new_settings)")
+             """void QmlSettings::saveSettings()
+{
+    if (settings)
+        settings->Sync();
+}
 
-# Expose a clear save action in the settings toolbar; settings are also kept
-# live in QSettings, and this button forces a durable flush to disk.
+void QmlSettings::setSettings(Settings *new_settings)""")
+
+# Expose the save action in the settings toolbar.
 replace_once("gui/src/qml/SettingsDialog.qml",
              '    buttonVisible: false',
-             '    buttonVisible: true\n    buttonText: qsTr("SALVAR")\n    onAccepted: Chiaki.settings.saveSettings()')
+             """    buttonVisible: true
+    buttonText: qsTr("SALVAR CONFIGURAÇÕES")
+    onAccepted: Chiaki.settings.saveSettings()""")
 
 # Replace visible product wording in QML only. C++ types and the upstream
 # Qt module name are deliberately kept intact to avoid breaking imports.
