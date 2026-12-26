@@ -64,6 +64,14 @@ replace_once("gui/src/settings.cpp",
              'static const PlaceboPreset placebo_preset_default = PlaceboPreset::HighQuality;',
              'static const PlaceboPreset placebo_preset_default = PlaceboPreset::Fast;')
 
+# The Intel HD Graphics 4600 in the target notebook can expose D3D11VA, but
+# its legacy driver path may produce green/corrupted H.264 frames during the
+# hardware-frame transfer to the renderer. Prefer FFmpeg software decoding for
+# a clean, predictable baseline; hardware decoders remain selectable in Settings.
+replace_once("gui/src/settings.cpp",
+             'return settings.value("settings/hw_decoder", "auto").toString();',
+             'return settings.value("settings/hw_decoder", "none").toString();')
+
 # Replace visible product wording in QML only. C++ types and the upstream
 # Qt module name are deliberately kept intact to avoid breaking imports.
 qml_root = ROOT / "gui/src/qml"
