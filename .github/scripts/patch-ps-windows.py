@@ -155,6 +155,12 @@ replace_once("gui/src/qml/DialogView.qml",
 replace_once("gui/src/qml/DialogView.qml",
              '                icon.source: "qrc:/icons/options.svg";',
              '                icon.source: okButton.text.length > 0 ? "" : "qrc:/icons/options.svg";')
+replace_once("gui/src/qml/DialogView.qml",
+             "                font.pixelSize: 25",
+             "                font.pixelSize: okButton.text.length > 0 ? 16 : 25")
+replace_once("gui/src/qml/DialogView.qml",
+             "                icon.width: 50",
+             "                icon.width: okButton.text.length > 0 ? 0 : 50")
 
 # The dialog reports whether the settings were actually flushed to disk.
 replace_once("gui/src/qml/SettingsDialog.qml",
