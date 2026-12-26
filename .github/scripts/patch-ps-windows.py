@@ -236,6 +236,35 @@ remove_qml_component("registDialogComponent")
 
 main_qml.write_text(main_data, encoding="utf-8", newline="\n")
 
+# Add a visible, explicit action after the redirect URL is pasted in the
+# external-browser PSN flow. The button triggers the existing accepted handler,
+# which calls Chiaki.initPsnAuth(url.text.trim(), ...).
+psn_token_dialog = ROOT / "gui/src/qml/PSNTokenDialog.qml"
+if not psn_token_dialog.is_file():
+    raise SystemExit("Required PSNTokenDialog.qml is missing")
+psn_token_data = psn_token_dialog.read_text(encoding="utf-8")
+psn_button_anchor = """        Item {
+            Dialog {
+                id: logDialog"""
+psn_button = """        C.Button {
+            id: connectPsnUrlButton
+            visible: linkgrid.visible
+            enabled: url.text.trim().length > 0
+            text: qsTr("CONECTAR E CRIAR TOKEN")
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            onClicked: dialog.accept()
+        }
+
+        Item {
+            Dialog {
+                id: logDialog"""
+if "id: connectPsnUrlButton" not in psn_token_data:
+    if psn_token_data.count(psn_button_anchor) != 1:
+        raise SystemExit("Unexpected PSNTokenDialog.qml anchor for connect button")
+    psn_token_data = psn_token_data.replace(psn_button_anchor, psn_button, 1)
+    psn_token_dialog.write_text(psn_token_data, encoding="utf-8", newline="\n")
+
 # Use the independent PS home screen instead of the inherited Chiaki host list.
 from shutil import copyfile
 repo_root = Path(__file__).resolve().parents[2]
