@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: chiaki-ng/chiaki-ng
-          ref: def191b43e20712294dea77eab97b6696a145924
+          ref: f30da0aaeb96fc0026cc03683153f682352e7d7c
           path: chiaki-ng
           submodules: recursive
           persist-credentials: false
