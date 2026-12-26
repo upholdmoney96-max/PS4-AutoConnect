@@ -72,6 +72,39 @@ replace_once("gui/src/settings.cpp",
              'return settings.value("settings/hw_decoder", "auto").toString();',
              'return settings.value("settings/hw_decoder", "none").toString();')
 
+# Keep software H.264 decoding responsive on the target 2-core / 4-thread notebook.
+# Slice threading uses the available logical CPUs without introducing an extra
+# frame-thread queue; hardware decoding paths ignore this software-thread tuning.
+replace_once("lib/src/ffmpegdecoder.c",
+             "#include <libavutil/pixdesc.h>",
+             "#include <libavutil/pixdesc.h>\\n#include <libavutil/cpu.h>")
+replace_once("lib/src/ffmpegdecoder.c",
+             """\tif(!decoder->codec_context)
+\t{
+\t\tCHIAKI_LOGE(log, "Failed to alloc codec context");
+\t\tgoto error_mutex;
+\t}""",
+             """\tif(!decoder->codec_context)
+\t{
+\t\tCHIAKI_LOGE(log, "Failed to alloc codec context");
+\t\tgoto error_mutex;
+\t}
+
+\tint decoder_cpu_count = av_cpu_count();
+\tif(decoder_cpu_count > 1)
+\t{
+\t\tif(decoder_cpu_count > 4)
+\t\t\tdecoder_cpu_count = 4;
+\t\tdecoder->codec_context->thread_count = decoder_cpu_count;
+\t\tdecoder->codec_context->thread_type = FF_THREAD_SLICE;
+\t}""")
+
+# Select the PS4 Pro's 1080p profile by default for new local-play profiles.
+# Existing explicit user settings remain untouched.
+replace_once("gui/src/settings.cpp",
+             'auto s = settings.value("settings/resolution_local_ps4", resolutions[resolution_default_ps4]).toString();',
+             'auto s = settings.value("settings/resolution_local_ps4", resolutions[CHIAKI_VIDEO_RESOLUTION_PRESET_1080p]).toString();')
+
 # "none" is the UI sentinel for software decoding. Convert it to an empty
 # device name before StreamSession passes the value into FFmpeg.
 replace_once("gui/src/qmlbackend.cpp",
@@ -385,5 +418,11 @@ ui_source = repo_root / "windows" / "ui" / "MainView.qml"
 if not ui_source.is_file():
     raise SystemExit("PS Windows MainView.qml template is missing")
 copyfile(ui_source, ROOT / "gui/src/qml/MainView.qml")
+
+# Replace the upstream Chiaki settings screen with the original PS settings UI.
+settings_source = repo_root / "templates" / "PSSettingsDialog.qml"
+if not settings_source.is_file():
+    raise SystemExit("PS settings dialog template is missing")
+copyfile(settings_source, ROOT / "gui/src/qml/SettingsDialog.qml")
 
 print("PS Windows patch applied: PS interface, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast defaults.")
