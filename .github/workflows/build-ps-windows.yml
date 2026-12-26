@@ -9,6 +9,7 @@ on:
       - ".github/workflows/build-ps-windows.yml"
       - ".github/scripts/patch-ps-windows.py"
       - "windows/**"
+      - "templates/**"
 
 permissions:
   contents: read
