@@ -98,7 +98,7 @@ replace_once("gui/include/settings.h",
 
 # Make settings persistence observable and verify QSettings reported no write error.
 replace_once("gui/include/settings.h",
-             "        void Sync();",
+             "\t\tvoid Sync();",
              "        bool Sync();")
 replace_once("gui/src/settings.cpp",
              """void Settings::Sync()
