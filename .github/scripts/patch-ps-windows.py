@@ -96,6 +96,24 @@ replace_once("gui/include/settings.h",
              'settings.value("settings/idr_on_fec_failure", false).toBool()',
              'settings.value("settings/idr_on_fec_failure", true).toBool()')
 
+replace_once("gui/src/qml/SettingsDialog.qml",
+             """                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: qsTr("(Unchecked)")
+                        }
+
+                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: qsTr("Show Stream Stats During Gameplay")""",
+             """                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: qsTr("(Enabled by default)")
+                        }
+
+                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: qsTr("Show Stream Stats During Gameplay")""")
+
 # Make settings persistence observable and verify QSettings reported no write error.
 replace_once("gui/include/settings.h",
              "\t\tvoid Sync();",
