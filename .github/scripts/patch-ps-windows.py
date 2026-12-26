@@ -89,27 +89,60 @@ replace_once("gui/src/settings.cpp",
         settings.value("settings/hw_decoder").toString() == "auto")
         settings.setValue("settings/hw_decoder", "none");""")
 
-# Add an explicit settings flush operation, backed by QSettings::sync().
+# Recover cleanly after packet/FEC loss on the stream. The upstream 1.10.1
+# receiver can request a fresh IDR frame instead of leaving damaged macroblocks
+# visible until the next natural keyframe.
+replace_once("gui/include/settings.h",
+             'settings.value("settings/idr_on_fec_failure", false).toBool()',
+             'settings.value("settings/idr_on_fec_failure", true).toBool()')
+
+# Make settings persistence observable and verify QSettings reported no write error.
+replace_once("gui/include/settings.h",
+             "        void Sync();",
+             "        bool Sync();")
+replace_once("gui/src/settings.cpp",
+             """void Settings::Sync()
+{
+	settings.sync();
+	default_settings.sync();
+	placebo_settings.sync();
+}""",
+             """bool Settings::Sync()
+{
+	settings.sync();
+	default_settings.sync();
+	placebo_settings.sync();
+	return settings.status() == QSettings::NoError
+	    && default_settings.status() == QSettings::NoError
+	    && placebo_settings.status() == QSettings::NoError;
+}""")
 replace_once("gui/include/qmlsettings.h",
              "    Q_INVOKABLE void deleteRegisteredHost(int index);",
-             """    Q_INVOKABLE void saveSettings();
+             """    Q_INVOKABLE bool saveSettings();
     Q_INVOKABLE void deleteRegisteredHost(int index);""")
 replace_once("gui/src/qmlsettings.cpp",
              "void QmlSettings::setSettings(Settings *new_settings)",
-             """void QmlSettings::saveSettings()
+             """bool QmlSettings::saveSettings()
 {
-    if (settings)
-        settings->Sync();
+    return settings && settings->Sync();
 }
 
 void QmlSettings::setSettings(Settings *new_settings)""")
 
-# Expose the save action in the settings toolbar.
+# The dialog reports whether the settings were actually flushed to disk.
 replace_once("gui/src/qml/SettingsDialog.qml",
              '    buttonVisible: false',
              """    buttonVisible: true
     buttonText: qsTr("SALVAR CONFIGURAÇÕES")
-    onAccepted: Chiaki.settings.saveSettings()""")
+    onAccepted: {
+        if (Chiaki.settings.saveSettings()) {
+            dialog.header = qsTr("Configurações salvas com sucesso.")
+            dialog.buttonText = qsTr("SALVO")
+        } else {
+            dialog.header = qsTr("Falha ao gravar as configurações. Tente novamente.")
+            dialog.buttonText = qsTr("TENTAR NOVAMENTE")
+        }
+    }""")
 
 # Replace visible product wording in QML only. C++ types and the upstream
 # Qt module name are deliberately kept intact to avoid breaking imports.
