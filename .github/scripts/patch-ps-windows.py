@@ -129,6 +129,15 @@ replace_once("gui/src/qmlsettings.cpp",
 
 void QmlSettings::setSettings(Settings *new_settings)""")
 
+# Give the save action enough room to display its label instead of the
+# generic options icon used by other compact dialogs.
+replace_once("gui/src/qml/DialogView.qml",
+             "                Layout.preferredWidth: 100",
+             "                Layout.preferredWidth: okButton.text.length > 0 ? 300 : 100")
+replace_once("gui/src/qml/DialogView.qml",
+             '                icon.source: "qrc:/icons/options.svg";',
+             '                icon.source: okButton.text.length > 0 ? "" : "qrc:/icons/options.svg";')
+
 # The dialog reports whether the settings were actually flushed to disk.
 replace_once("gui/src/qml/SettingsDialog.qml",
              '    buttonVisible: false',
