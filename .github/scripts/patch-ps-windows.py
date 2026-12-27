@@ -83,6 +83,46 @@ replace_once("gui/src/qmlbackend.cpp",
     if (session_info.hw_decoder == "none")
         session_info.hw_decoder.clear();""")
 
+# If a selected hardware decoder cannot initialize, retry the session once with
+# FFmpeg software decoding. This is especially important for older Intel drivers
+# where D3D11VA may be advertised but fail during decoder startup.
+replace_once("gui/src/qmlbackend.cpp",
+             """    try {
+        session = new StreamSession(session_info, this);
+    } catch (const Exception &e) {
+        emit error(tr("Stream failed"), tr("Failed to initialize Stream Session: %1").arg(e.what()));
+        return;
+    }""",
+             """    try {
+        session = new StreamSession(session_info, this);
+    } catch (const Exception &e) {
+        if (!session_info.hw_decoder.isEmpty()) {
+            const QString failed_decoder = session_info.hw_decoder;
+            qCWarning(chiakiGui) << "Hardware decoder" << failed_decoder
+                                 << "failed to initialize:" << e.what()
+                                 << "- retrying with software decoding";
+            session_info.hw_decoder.clear();
+            session_info.hw_device_ctx = nullptr;
+            try {
+                session = new StreamSession(session_info, this);
+            } catch (const Exception &fallback_error) {
+                emit error(tr("Stream failed"),
+                           tr("Hardware decoder %1 failed: %2\\nSoftware fallback failed: %3")
+                               .arg(failed_decoder, e.what(), fallback_error.what()));
+                return;
+            }
+        } else {
+            emit error(tr("Stream failed"), tr("Failed to initialize Stream Session: %1").arg(e.what()));
+            return;
+        }
+    }""")
+
+# Protect the video receive callback from an allocation failure under memory
+# pressure instead of dereferencing a null AVPacket pointer.
+replace_once("lib/src/ffmpegdecoder.c",
+             "\tAVPacket *packet = av_packet_alloc();\n\tpacket->data = buf;",
+             "\tAVPacket *packet = av_packet_alloc();\n\tif(!packet)\n\t{\n\t\tCHIAKI_LOGE(decoder->log, \"Failed to allocate AVPacket\");\n\t\tchiaki_mutex_unlock(&decoder->mutex);\n\t\treturn false;\n\t}\n\tpacket->data = buf;")
+
 # Migrate older PS installations from the previous "auto" default to software.
 # Do not overwrite an explicit decoder choice made by the user.
 replace_once("gui/src/settings.cpp",
