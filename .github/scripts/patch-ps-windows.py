@@ -64,6 +64,13 @@ replace_once("gui/src/settings.cpp",
              'static const PlaceboPreset placebo_preset_default = PlaceboPreset::HighQuality;',
              'static const PlaceboPreset placebo_preset_default = PlaceboPreset::Fast;')
 
+# Keep the requested PS4 Pro stream profile at 1080p. The upstream FPS
+# default is already 60 FPS; changing only the resolution default preserves
+# the user's explicit FPS selection and does not reduce stream quality.
+replace_once("gui/src/settings.cpp",
+             'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_720p;',
+             'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;')
+
 # The Intel HD Graphics 4600 in the target notebook can expose D3D11VA, but
 # its legacy driver path may produce green/corrupted H.264 frames during the
 # hardware-frame transfer to the renderer. Prefer FFmpeg software decoding for
