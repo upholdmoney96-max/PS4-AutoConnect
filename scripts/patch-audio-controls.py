@@ -150,8 +150,8 @@ def main() -> None:
         "    (void)pcm;\n        (void)len;\n        (void)pts_us;\n")
 
     replace_once(root, "src/chiaki/session_real.c",
-        "static void media_begin(const stream_settings_t *stream) {\n    ndl_open(stream);",
-        "static void media_begin(const stream_settings_t *stream) {\n    ndl_set_audio_settings(&config_get()->audio);\n    ndl_open(stream);")
+        "    if (!ndl_open(&effective)) {",
+        "    ndl_set_audio_settings(&config_get()->audio);\n    if (!ndl_open(&effective)) {")
     replace_once(root, "src/chiaki/session_real.c",
         "    ndl_push_audio((const uint8_t *)buf, samples_count * g_audio_channels * sizeof(int16_t), 0);",
         "    ndl_push_audio(buf, samples_count * g_audio_channels * sizeof(int16_t), 0);")
