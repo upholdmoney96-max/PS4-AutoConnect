@@ -198,7 +198,7 @@ static void fill_video_profile(ChiakiConnectInfo *info, const config_host_t *hos
     )
     replace_once(
         settings,
-        "h264 ? \\\"H.264 only: this TV's media API has no H.265 or HDR\\\"",
+        '''h264 ? "H.264 only: this TV's media API has no H.265 or HDR"''',
         'h264 ? "H.264 only: this console or TV decoder requires H.264/SDR"',
         "accurate H.264-only settings caption",
     )
