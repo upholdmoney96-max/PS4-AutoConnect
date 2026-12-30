@@ -7,6 +7,7 @@ O **PlayStation** é um cliente Remote Play nativo para TVs LG webOS, derivado d
 - Conexão Remote Play por rede local e pela PlayStation Network, usando os fluxos implementados no motor Chiaki.
 - Descoberta de consoles na rede, lista de dispositivos vinculados à conta PSN e tentativa de conexão local antes da rota PSN quando disponível.
 - Decodificação de vídeo pelo NDL DirectMedia da TV; áudio Opus convertido para PCM estéreo.
+- Perfil efetivo único entre a negociação Chiaki e o NDL: PS4 usa H.264/SDR; PS5 usa o codec solicitado quando suportado pela TV. A inicialização do decoder é validada antes de iniciar uma sessão.
 - Painel de transmissão com taxa recebida, perdas, recuperação FEC, descartes, ocupação da fila de vídeo, buffer NDL, intervalos entre frames, tempo de envio ao NDL e descartes UDP quando o sistema os informa.
 - Perfis de transmissão, suavização configurável, controles de áudio com perfis e equalização opcional.
 - Interface em português, navegação pelo controle da TV/controle de jogo e ícone próprio.
@@ -70,3 +71,10 @@ O código-base Hotaru e a integração libchiaki/chiaki-ng mantêm suas respecti
 - Fail immediately when the PSN control RUDP socket cannot initialize; add stage-specific diagnostics for control-channel, data-holepunch, MTU and ECDH startup failures.
 - Log concrete Chiaki error text for PSN registration RUDP INIT/COOKIE and response failures.
 - This source-level correction still requires a real connection test on the LG TV and PS4 Pro.
+
+
+## Play 3.9.0 — codec efetivo e inicialização do decoder
+
+- Corrige uma divergência no caminho PS4: a negociação Remote Play já forçava H.264, mas o NDL podia ser inicializado usando o codec salvo na configuração (por padrão, H.265). Agora a negociação Chiaki e a abertura do NDL consomem a mesma configuração efetiva; PS4 fica em H.264/SDR, enquanto PS5 mantém H.264, H.265 ou HDR conforme a escolha e a capacidade da TV.
+- Se o NDL não inicializar, a sessão é interrompida com erro no log, em vez de avançar para uma transmissão sem decoder pronto.
+- Adiciona testes executáveis do mapeamento para PS4, PS5 e TVs com NDL legado H.264-only. A compilação ARM e os testes automatizados validam o código, mas não medem FPS, latência ou sincronização em uma TV física.
