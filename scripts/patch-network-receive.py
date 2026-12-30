@@ -81,7 +81,7 @@ def main() -> None:
     for signature, label in [
         ("static void video_feed_cb(", "video feeder callback"),
         ("static void audio_feed_cb(", "audio feeder callback"),
-        ("static void media_begin(", "media initialization"),
+        ("static bool media_begin(", "media initialization"),
         ("static void media_end(", "media shutdown"),
         ("static bool video_sample_cb(", "video receive callback"),
         ("static void session_event_cb(", "session event callback"),
