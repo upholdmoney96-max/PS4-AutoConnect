@@ -18,6 +18,60 @@ def main() -> None:
     root = Path(sys.argv[1]).resolve()
     harness = root / "tests/host/harness.c"
 
+    # Exercise the exact helper used by both Chiaki negotiation and NDL setup.
+    replace_once(
+        harness,
+        '#include "chiaki/session.h"\n',
+        '#include "chiaki/session.h"\n#include "chiaki/stream_profile.h"\n',
+        "stream profile regression include",
+    )
+    replace_once(
+        harness,
+        """    expect(p.restarts == before + 1, "a stall longer than the delay restarts the cadence");
+}""",
+        """    expect(p.restarts == before + 1, "a stall longer than the delay restarts the cadence");
+}
+
+/* Chiaki negotiation and NDL must receive the same effective console codec. */
+static void test_stream_profile(void) {
+    stream_settings_t requested = {
+        .codec = CODEC_H265_HDR, .width = 1920, .height = 1080, .fps = 60,
+        .bitrate_kbps = 15000, .hdr = true
+    };
+    stream_settings_t actual = stream_profile_effective(&requested, false, false);
+    expect(actual.codec == CODEC_H264 && !actual.hdr,
+           "PS4 requested H.265/HDR resolves to H.264 SDR");
+
+    actual = stream_profile_effective(&requested, true, false);
+    expect(actual.codec == CODEC_H265_HDR && actual.hdr,
+           "PS5 keeps the requested H.265 HDR profile");
+
+    requested.codec = CODEC_H265;
+    requested.hdr = false;
+    actual = stream_profile_effective(&requested, true, false);
+    expect(actual.codec == CODEC_H265 && !actual.hdr,
+           "PS5 H.265 SDR profile is preserved");
+
+    requested.codec = CODEC_H264;
+    actual = stream_profile_effective(&requested, true, false);
+    expect(actual.codec == CODEC_H264 && !actual.hdr,
+           "PS5 H.264 SDR profile is preserved");
+
+    requested.codec = CODEC_H265_HDR;
+    requested.hdr = true;
+    actual = stream_profile_effective(&requested, true, true);
+    expect(actual.codec == CODEC_H264 && !actual.hdr,
+           "legacy webOS NDL forces H.264 SDR even on PS5");
+}""",
+        "stream profile unit test",
+    )
+    replace_once(
+        harness,
+        "        test_pacer();",
+        "        test_pacer();\n        test_stream_profile();",
+        "stream profile test invocation",
+    )
+
     # The product patch gives Play its own config namespace. Keep test data isolated
     # while pointing the patched client at that same temporary directory.
     replace_once(
@@ -117,6 +171,10 @@ def main() -> None:
         'setenv("NOVAPLAY_CONFIG_DIR", g_config_dir, 1)',
         'c->audio.bass_db == -2',
         'smoothing keeps a bursty 30 fps stream on an even cadence',
+        "test_stream_profile();",
+        "PS4 requested H.265/HDR resolves to H.264 SDR",
+        "PS5 keeps the requested H.265 HDR profile",
+        "legacy webOS NDL forces H.264 SDR even on PS5",
     ]:
         assert expected in updated, f"Missing regression check: {expected}"
     print("Play post-patch core regression mode: config/audio persistence, feeder and 30/60 fps pacer.")
