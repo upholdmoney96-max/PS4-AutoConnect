@@ -12,6 +12,7 @@ on:
       - "scripts/patch-frame-pacing.py"
       - "scripts/patch-professional-ui.py"
       - "scripts/patch-pacer-cpu.py"
+      - "scripts/patch-stream-profile.py"
       - "scripts/patch-source-regression-tests.py"
       - "scripts/patch-network-receive.py"
       - "scripts/patch-network-recovery.py"
