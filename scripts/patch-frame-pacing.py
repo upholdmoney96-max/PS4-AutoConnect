@@ -101,9 +101,7 @@ def main() -> None:
     )
     replace_once(
         session,
-        "    ndl_open(stream); /* best effort: real on the TV, a stub otherwise */\n"
         "    chiaki_opus_decoder_init(&g_opus, &g_log);\n",
-        "    ndl_open(stream); /* best effort: real on the TV, a stub otherwise */\n"
         "    g_video_perf_base = SDL_GetPerformanceCounter();\n"
         "    g_video_perf_freq = SDL_GetPerformanceFrequency();\n"
         "    g_video_ticks_base = SDL_GetTicks();\n"
