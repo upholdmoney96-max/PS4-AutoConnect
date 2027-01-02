@@ -235,24 +235,6 @@ replace_once("lib/src/packetstats.c",
 	chiaki_mutex_unlock(&stats->mutex);
 }""")
 
-# Avoid clearing the entire retained video assembly buffer on every frame.
-# Unit slots still get reset, all received/FEC data is written before use, and
-# the FFmpeg-required zero padding is restored at the actual end of each frame.
-replace_once("lib/src/frameprocessor.c",
-             "\tmemset(frame_processor->frame_buf, 0, frame_buf_size_required + CHIAKI_VIDEO_BUFFER_PADDING_SIZE);\n",
-             "")
-replace_once("lib/src/frameprocessor.c",
-             """	chiaki_stream_stats_frame(&frame_processor->stream_stats, (uint64_t)cur);
-
-	*frame = frame_processor->frame_buf;""",
-             """	// FFmpeg may read beyond the packet end; keep its required padding
-	// zeroed even though the larger assembly buffer is now reused without a
-	// full-frame memset.
-	memset(frame_processor->frame_buf + cur, 0, CHIAKI_VIDEO_BUFFER_PADDING_SIZE);
-	chiaki_stream_stats_frame(&frame_processor->stream_stats, (uint64_t)cur);
-
-	*frame = frame_processor->frame_buf;""")
-
 # Migrate older PS installations from the previous "auto" default to software.
 # Do not overwrite an explicit decoder choice made by the user.
 replace_once("gui/src/settings.cpp",
