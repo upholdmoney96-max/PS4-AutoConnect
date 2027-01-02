@@ -87,15 +87,16 @@ replace_once("gui/src/settings.cpp",
              'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_720p;',
              'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;')
 
-# The Samsung Book i3-10110U's Intel UHD graphics is a modern Quick Sync-capable device.
-# Keep FFmpeg's automatic decoder selection as the default. If a hardware
-# decoder cannot initialize, qmlbackend.cpp retries the session in software.
-
-# Preserve FFmpeg's upstream threading strategy. The forced slice-thread path
-# is disabled after connection instability on the target Intel HD 4600 notebook.
+# Keep a clean software-decoding baseline on this Intel UHD driver because the
+# reported D3D11VA path produced corrupted macroblocks. The i3-10110U gets a
+# two-thread H.264 slice-decoding profile below to reduce software decode delay.
 
 # "none" is the UI sentinel for software decoding. Convert it to an empty
 # device name before StreamSession passes the value into FFmpeg.
+replace_once("gui/src/qmlbackend.cpp",
+             "frame_thread->start();",
+             "frame_thread->start(QThread::HighPriority);")
+
 replace_once("gui/src/qmlbackend.cpp",
              "QStringList availableDecoders = settings_qml->availableDecoders();",
              """QStringList availableDecoders = settings_qml->availableDecoders();
@@ -137,17 +138,27 @@ replace_once("gui/src/qmlbackend.cpp",
     }""")
 
 
-# Increase the Windows UDP receive socket buffer to absorb short scheduling and
-# Wi-Fi bursts. Keep TAKION_A_RWND unchanged: that value is also advertised by
-# the protocol handshake, while SO_RCVBUF is only the local kernel queue.
-# 256 KiB is a moderate burst cushion for a real-time stream without creating
-# the very large queueing delay of multi-megabyte buffers.
-replace_expected_count(
-    "lib/src/takion.c",
-    "const int rcvbuf_val = takion->a_rwnd;",
-    "const int rcvbuf_val = takion->a_rwnd < 262144 ? 262144 : takion->a_rwnd;",
-    2,
-)
+# Favor freshness over waiting on a missing/reordered UDP video packet. Keep
+# upstream's 100 KiB socket receive buffer: enlarging the kernel queue can
+# preserve stale packets when the rendering path falls behind. The 8 ms gap
+# timeout caps avoidable reorder waiting on a stable LAN.
+replace_once("lib/src/takion.c",
+             "#define TAKION_AV_REORDER_TIMEOUT_US 16000 // ~1 frame at 60fps",
+             "#define TAKION_AV_REORDER_TIMEOUT_US 8000 // low-latency LAN profile: 8 ms")
+
+# Use slice-level parallelism for software H.264 decoding. Two CPU workers can
+# cooperate on the same frame instead of buffering multiple frames for frame
+# threading, which is a poor latency tradeoff on this 2-core i3-10110U. Keep
+# hardware-decoder threading under FFmpeg's control.
+replace_once("lib/src/ffmpegdecoder.c",
+             "\tdecoder->codec_context->framerate = decoder->synthetic_framerate;",
+             """\tif(!hw_decoder_name || !hw_decoder_name[0])
+\t{
+\t\tdecoder->codec_context->thread_count = 2;
+\t\tdecoder->codec_context->thread_type = FF_THREAD_SLICE;
+\t\tCHIAKI_LOGI(log, "Software decoder low-latency mode: 2 slice threads");
+\t}
+\tdecoder->codec_context->framerate = decoder->synthetic_framerate;""")
 
 # Protect the video receive callback from an allocation failure under memory
 # pressure instead of dereferencing a null AVPacket pointer.
@@ -155,17 +166,24 @@ replace_once("lib/src/ffmpegdecoder.c",
              "\tAVPacket *packet = av_packet_alloc();\n\tpacket->data = buf;",
              "\tAVPacket *packet = av_packet_alloc();\n\tif(!packet)\n\t{\n\t\tCHIAKI_LOGE(decoder->log, \"Failed to allocate AVPacket\");\n\t\tchiaki_mutex_unlock(&decoder->mutex);\n\t\treturn false;\n\t}\n\tpacket->data = buf;")
 
-# Prefer FFmpeg's automatic hardware decoder selection on the 10th-gen Intel UHD.
-# Software decoding on the i3-10110U can saturate its two CPU cores at 1080p60,
-# causing uneven frame delivery. Auto selects a supported D3D11VA path when
-# available; the user can select software manually if a particular driver
-# produces corrupt frames. qmlbackend.cpp retains the startup fallback.
+# Apply the low-latency profile once per installation. Prefer software decode
+# by default to avoid the D3D11VA corruption seen on this Intel driver; keep
+# explicit decoder choices made after this one-time migration.
 replace_once("gui/src/settings.cpp",
              "MigrateSettings(&settings);",
              """MigrateSettings(&settings);
-    if (!settings.contains("settings/hw_decoder")
-            || settings.value("settings/hw_decoder").toString() == "none")
-        settings.setValue("settings/hw_decoder", "auto");""")
+    if (settings.value("settings/ps_low_latency_profile_version", 0).toInt() < 1) {
+        const QString current_decoder = settings.value("settings/hw_decoder").toString();
+        if (current_decoder.isEmpty() || current_decoder == "auto" || current_decoder == "d3d11va")
+            settings.setValue("settings/hw_decoder", "none");
+        settings.setValue("settings/resolution_local_ps4", "1080p");
+        settings.setValue("settings/fps_local_ps4", 60);
+        settings.setValue("settings/bitrate_local_ps4", 12000);
+        settings.setValue("settings/direct_frame_mapping", true);
+        settings.setValue("settings/vsync", false);
+        settings.setValue("settings/use_zero_copy", true);
+        settings.setValue("settings/ps_low_latency_profile_version", 1);
+    }""")
 
 # Recover cleanly after packet/FEC loss on the stream. The upstream 1.10.1
 # receiver can request a fresh IDR frame instead of leaving damaged macroblocks
@@ -470,4 +488,23 @@ if not settings_source.is_file():
     raise SystemExit("PS settings dialog template is missing")
 copyfile(settings_source, ROOT / "gui/src/qml/SettingsDialog.qml")
 
-print("PS Windows patch applied: Samsung Book i3-10110U profile, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast rendering, automatic hardware decode with software fallback.")
+# Lower the default local bitrate to reduce packet bursts without sacrificing
+# the requested 1080p60 resolution/FPS. The UI slider remains user-adjustable.
+settings_qml_path = ROOT / "gui/src/qml/SettingsDialog.qml"
+settings_qml_data = settings_qml_path.read_text(encoding="utf-8")
+old_bitrate_block = """        case 3: return 10;
+        default: return 20;"""
+new_bitrate_block = """        case 3: return 10;
+        default: return 12;"""
+if settings_qml_data.count(old_bitrate_block) != 1:
+    raise SystemExit("Unexpected local bitrate defaults in PS SettingsDialog.qml")
+settings_qml_data = settings_qml_data.replace(old_bitrate_block, new_bitrate_block, 1)
+old_bitrate_label = "Na rede local, o padrão de 1080p é 20 Mbps."
+if settings_qml_data.count(old_bitrate_label) != 1:
+    raise SystemExit("Unexpected local bitrate help label in PS SettingsDialog.qml")
+settings_qml_data = settings_qml_data.replace(old_bitrate_label,
+                                               "Na rede local, o padrão de 1080p é 12 Mbps.",
+                                               1)
+settings_qml_path.write_text(settings_qml_data, encoding="utf-8", newline="\\n")
+
+print("PS Windows patch applied: Samsung Book i3-10110U low-latency profile, 1080p60, two-thread software decoding, shorter UDP reorder wait, and no oversized receive queue.")
