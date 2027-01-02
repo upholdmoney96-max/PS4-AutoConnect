@@ -25,6 +25,21 @@ def replace_once(rel: str, old: str, new: str) -> None:
         )
     path.write_text(data.replace(old, new, 1), encoding="utf-8", newline="\n")
 
+
+def replace_expected_count(rel: str, old: str, new: str, expected: int) -> None:
+    path = ROOT / rel
+    if not path.is_file():
+        raise SystemExit(f"Required upstream file is missing: {rel}")
+    data = path.read_text(encoding="utf-8")
+    count = data.count(old)
+    if count != expected:
+        if data.count(new) == expected and count == 0:
+            return
+        raise SystemExit(
+            f"Unexpected upstream source in {rel}: expected {expected} anchors, found {count}"
+        )
+    path.write_text(data.replace(old, new), encoding="utf-8", newline="\n")
+
 # Isolate user settings from upstream Chiaki/chiaki-ng installations.
 replace_once("gui/src/main.cpp",
              'QGuiApplication::setOrganizationName("Chiaki");',
@@ -53,9 +68,9 @@ replace_once("scripts/deploy-windows-msys2.sh",
              '"$msys_prefix/mingw64/bin"',
              '"$msys_prefix/bin"')
 
-# The Samsung Book i3-10110U's 12th-gen Intel UHD graphics supports modern OpenGL.
-# Keep the OpenGL backend as a predictable compatibility baseline while
-# using the Fast preset to reduce render overhead at 1080p60.
+# The Samsung Book i3-10110U is a 10th-gen Comet Lake system with Intel UHD graphics.
+# Keep OpenGL as a compatible low-overhead rendering baseline and use the Fast
+# libplacebo preset to leave more GPU time for presenting the 1080p60 stream.
 replace_once("gui/src/settings.cpp",
              'static const RenderBackend render_backend_default = RenderBackend::Vulkan;',
              'static const RenderBackend render_backend_default = RenderBackend::OpenGL;')
@@ -120,6 +135,19 @@ replace_once("gui/src/qmlbackend.cpp",
             return;
         }
     }""")
+
+
+# Increase the Windows UDP receive socket buffer to absorb short scheduling and
+# Wi-Fi bursts. Keep TAKION_A_RWND unchanged: that value is also advertised by
+# the protocol handshake, while SO_RCVBUF is only the local kernel queue.
+# 256 KiB is a moderate burst cushion for a real-time stream without creating
+# the very large queueing delay of multi-megabyte buffers.
+replace_expected_count(
+    "lib/src/takion.c",
+    "const int rcvbuf_val = takion->a_rwnd;",
+    "const int rcvbuf_val = takion->a_rwnd < 262144 ? 262144 : takion->a_rwnd;",
+    2,
+)
 
 # Protect the video receive callback from an allocation failure under memory
 # pressure instead of dereferencing a null AVPacket pointer.
