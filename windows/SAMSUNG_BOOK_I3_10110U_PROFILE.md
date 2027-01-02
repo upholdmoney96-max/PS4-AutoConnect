@@ -1,10 +1,11 @@
 # Perfil Samsung Book — Intel Core i3-10110U
 
-Hardware confirmado:
+Hardware e sistema confirmados:
 - Processador: Intel Core i3-10110U.
 - Gráficos: Intel UHD Graphics integrada.
 - Memória: 8 GB.
-- Sistema: Windows 64 bits.
+- Sistema: Windows 11 Home Single Language, versão 26H2, compilação do SO 26300.10251, x64.
+- A edição Single Language usa o mesmo binário Windows x64; não precisa de executável específico.
 
 Padrões do PS:
 - Solicitação de 1080p e 60 FPS para PS4 Pro.
