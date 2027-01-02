@@ -155,13 +155,15 @@ replace_once("lib/src/ffmpegdecoder.c",
              "\tAVPacket *packet = av_packet_alloc();\n\tpacket->data = buf;",
              "\tAVPacket *packet = av_packet_alloc();\n\tif(!packet)\n\t{\n\t\tCHIAKI_LOGE(decoder->log, \"Failed to allocate AVPacket\");\n\t\tchiaki_mutex_unlock(&decoder->mutex);\n\t\treturn false;\n\t}\n\tpacket->data = buf;")
 
-# Ensure new PS profiles use automatic GPU decoding unless the user has
-# explicitly selected a decoder before. Preserve a manual software selection.
+# Prefer FFmpeg software decoding on the Samsung Book profile. The Intel UHD
+# hardware path can initialize successfully yet display corrupted macroblocks
+# with some Windows 11 graphics-driver revisions. Software decoding avoids the
+# D3D11VA/DXVA frame-transfer path; users can still change the decoder manually.
 replace_once("gui/src/settings.cpp",
              "MigrateSettings(&settings);",
              """MigrateSettings(&settings);
     if (!settings.contains("settings/hw_decoder"))
-        settings.setValue("settings/hw_decoder", "auto");""")
+        settings.setValue("settings/hw_decoder", "none");""")
 
 # Recover cleanly after packet/FEC loss on the stream. The upstream 1.10.1
 # receiver can request a fresh IDR frame instead of leaving damaged macroblocks
