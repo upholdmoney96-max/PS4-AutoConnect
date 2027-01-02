@@ -20,7 +20,7 @@ DialogView {
     property int activeBitrate: remoteMode ? Chiaki.settings.bitrateRemotePS4 : Chiaki.settings.bitrateLocalPS4
 
     function defaultBitrateMbps() {
-        // Keep WAN use conservative; on the home LAN the Galaxy Book2 can
+        // Keep WAN use conservative; on the home LAN the Samsung Book can
         // request a higher 1080p profile when the network allows it.
         if (remoteMode) {
             switch (activeResolution) {
@@ -137,7 +137,7 @@ DialogView {
                     font.bold: true
                 }
                 Label {
-                    text: "Perfil ajustado para Galaxy Book2 • Intel UHD • 1080p/60"
+                    text: "Perfil ajustado para Samsung Book • i3-10110U • Intel UHD • 1080p/60"
                     color: "#8EA4C3"
                     font.family: "Segoe UI"
                     font.pixelSize: 11
