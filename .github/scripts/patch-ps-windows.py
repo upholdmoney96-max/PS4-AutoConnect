@@ -155,15 +155,16 @@ replace_once("lib/src/ffmpegdecoder.c",
              "\tAVPacket *packet = av_packet_alloc();\n\tpacket->data = buf;",
              "\tAVPacket *packet = av_packet_alloc();\n\tif(!packet)\n\t{\n\t\tCHIAKI_LOGE(decoder->log, \"Failed to allocate AVPacket\");\n\t\tchiaki_mutex_unlock(&decoder->mutex);\n\t\treturn false;\n\t}\n\tpacket->data = buf;")
 
-# Prefer FFmpeg software decoding on the Samsung Book profile. The Intel UHD
-# hardware path can initialize successfully yet display corrupted macroblocks
-# with some Windows 11 graphics-driver revisions. Software decoding avoids the
-# D3D11VA/DXVA frame-transfer path; users can still change the decoder manually.
+# Prefer FFmpeg's automatic hardware decoder selection on the 10th-gen Intel UHD.
+# Software decoding on the i3-10110U can saturate its two CPU cores at 1080p60,
+# causing uneven frame delivery. Auto selects a supported D3D11VA path when
+# available; the user can select software manually if a particular driver
+# produces corrupt frames. qmlbackend.cpp retains the startup fallback.
 replace_once("gui/src/settings.cpp",
              "MigrateSettings(&settings);",
              """MigrateSettings(&settings);
     if (!settings.contains("settings/hw_decoder"))
-        settings.setValue("settings/hw_decoder", "none");""")
+        settings.setValue("settings/hw_decoder", "auto");""")
 
 # Recover cleanly after packet/FEC loss on the stream. The upstream 1.10.1
 # receiver can request a fresh IDR frame instead of leaving damaged macroblocks
