@@ -178,31 +178,44 @@ static void takion_configure_socket_receive_buffer(ChiakiTakion *takion)
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect""")
 
-old_rcv="""\t\tconst int rcvbuf_val = takion->a_rwnd;
-\t\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
-\t\tif(r < 0)
-\t\t{
-\t\t\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
-\t\t\tret = CHIAKI_ERR_NETWORK;
-\t\t\tgoto error_sock;
-\t\t}"""
-new_rcv="""        takion_configure_socket_receive_buffer(takion);
-        int r;"""
-if(s.split(old_rcv).length!==3) throw new Error("Expected exactly two socket receive-buffer blocks.");
-s=s.replace(old_rcv,new_rcv);
-
+# Replace both socket setup paths. Keep protocol credit unchanged while
+# enlarging the local kernel queue for short packet bursts.
 replace_once("lib/src/takion.c",
-             """\t\tuint8_t *resized_buf = realloc(buf, received_size);
-\t\tif(!resized_buf)
-\t\t{
-\t\t\tfree(buf);
-\t\t\tcontinue;
-\t\t}
-\t\ttakion_handle_packet(takion, resized_buf, received_size);""",
-             """        // The handler takes ownership of the full receive allocation. Its
-        // actual datagram length is carried separately, so shrinking this
-        // buffer with realloc() only added an allocation/copy per UDP packet.
-        takion_handle_packet(takion, buf, received_size);""")
+             """\\t\\tconst int rcvbuf_val = takion->a_rwnd;
+\\t\\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+\\t\\tif(r < 0)
+\\t\\t{
+\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\\t\\t\\tret = CHIAKI_ERR_NETWORK;
+\\t\\t\\tgoto error_sock;
+\\t\\t}""",
+             """\\t\\ttakion_configure_socket_receive_buffer(takion);
+\\t\\tint r;""")
+replace_once("lib/src/takion.c",
+             """\\t\\tconst int rcvbuf_val = takion->a_rwnd;
+\\t\\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+\\t\\tif(r < 0)
+\\t\\t{
+\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\\t\\t\\tret = CHIAKI_ERR_NETWORK;
+\\t\\t\\tgoto error_sock;
+\\t\\t}""",
+             """\\t\\ttakion_configure_socket_receive_buffer(takion);
+\\t\\tint r;""")
+
+# Avoid a realloc/copy for every received UDP datagram. The handler owns the
+# allocation and carries the actual received length separately.
+replace_once("lib/src/takion.c",
+             """\\t\\tuint8_t *resized_buf = realloc(buf, received_size);
+\\t\\tif(!resized_buf)
+\\t\\t{
+\\t\\t\\tfree(buf);
+\\t\\t\\tcontinue;
+\\t\\t}
+\\t\\ttakion_handle_packet(takion, resized_buf, received_size);""",
+             """\\t\\t// The handler takes ownership of the full receive allocation.
+\\t\\t// No shrinking realloc is needed because received_size is separate.
+\\t\\ttakion_handle_packet(takion, buf, received_size);""")
 
 # Protect packet-loss accounting from concurrent reads by the congestion-control
 # worker; the old sequence counter updates were outside the shared mutex.
