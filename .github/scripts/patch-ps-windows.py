@@ -163,7 +163,8 @@ replace_once("lib/src/ffmpegdecoder.c",
 replace_once("gui/src/settings.cpp",
              "MigrateSettings(&settings);",
              """MigrateSettings(&settings);
-    if (!settings.contains("settings/hw_decoder"))
+    if (!settings.contains("settings/hw_decoder")
+            || settings.value("settings/hw_decoder").toString() == "none")
         settings.setValue("settings/hw_decoder", "auto");""")
 
 # Recover cleanly after packet/FEC loss on the stream. The upstream 1.10.1
