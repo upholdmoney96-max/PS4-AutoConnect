@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply PS Windows branding and a Galaxy Book2 performance profile to chiaki-ng.
+"""Apply PS Windows branding and a Samsung Book i3-10110U performance profile to chiaki-ng.
 
 The upstream source is pinned by the build workflow. The patch is intentionally
 fail-fast: a changed upstream anchor stops the build rather than silently
@@ -52,7 +52,7 @@ replace_once("scripts/deploy-windows-msys2.sh",
              '"$msys_prefix/mingw64/bin"',
              '"$msys_prefix/bin"')
 
-# The Galaxy Book2's 12th-gen Intel UHD graphics supports modern OpenGL.
+# The Samsung Book i3-10110U's 12th-gen Intel UHD graphics supports modern OpenGL.
 # Keep the OpenGL backend as a predictable compatibility baseline while
 # using the Fast preset to reduce render overhead at 1080p60.
 replace_once("gui/src/settings.cpp",
@@ -71,7 +71,7 @@ replace_once("gui/src/settings.cpp",
              'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_720p;',
              'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;')
 
-# The Galaxy Book2's Intel UHD graphics is a modern Quick Sync-capable device.
+# The Samsung Book i3-10110U's Intel UHD graphics is a modern Quick Sync-capable device.
 # Keep FFmpeg's automatic decoder selection as the default. If a hardware
 # decoder cannot initialize, qmlbackend.cpp retries the session in software.
 
@@ -437,4 +437,4 @@ if not settings_source.is_file():
     raise SystemExit("PS settings dialog template is missing")
 copyfile(settings_source, ROOT / "gui/src/qml/SettingsDialog.qml")
 
-print("PS Windows patch applied: Galaxy Book2 profile, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast rendering, automatic hardware decode with software fallback.")
+print("PS Windows patch applied: Samsung Book i3-10110U profile, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast rendering, automatic hardware decode with software fallback.")
