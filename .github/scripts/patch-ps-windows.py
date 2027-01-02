@@ -505,6 +505,6 @@ if settings_qml_data.count(old_bitrate_label) != 1:
 settings_qml_data = settings_qml_data.replace(old_bitrate_label,
                                                "Na rede local, o padrão de 1080p é 12 Mbps.",
                                                1)
-settings_qml_path.write_text(settings_qml_data, encoding="utf-8", newline="\\n")
+settings_qml_path.write_text(settings_qml_data, encoding="utf-8", newline="\n")
 
 print("PS Windows patch applied: Samsung Book i3-10110U low-latency profile, 1080p60, two-thread software decoding, shorter UDP reorder wait, and no oversized receive queue.")
