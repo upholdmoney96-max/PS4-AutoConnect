@@ -1,41 +1,41 @@
-# PS para Windows — perfil Samsung Galaxy Book2
+# PS para Windows — Samsung Book (Intel Core i3-10110U)
 
-Esta edição nativa do PS é compilada a partir do cliente Chiaki-NG (C/C++ e Qt). O perfil padrão foi atualizado para o **Samsung Galaxy Book2 NP550XED** identificado nas especificações fornecidas: Intel Core i3-1215U (12ª geração), Intel UHD Graphics, 8 GB DDR4-3200 e SSD.
+Esta edição nativa do PS é compilada a partir do cliente Chiaki-NG (C/C++ e Qt). O perfil foi ajustado para as especificações confirmadas do notebook: **Intel Core i3-10110U, Intel UHD Graphics integrada, 8 GB de RAM e Windows 64 bits**.
 
 ## Perfil aplicado
 
 - Windows x64.
 - PS4 Pro em rede local como cenário principal.
 - H.264 para PS4.
-- 1080p solicitado e 60 FPS solicitados; o console e o jogo determinam o que realmente será transmitido.
-- OpenGL com preset Fast: mantém uma rota de renderização compatível e reduz trabalho gráfico desnecessário.
-- Decodificador FFmpeg em modo automático por padrão, para aproveitar a aceleração de vídeo Intel disponível no driver.
-- Retentativa em software caso o decodificador acelerado falhe ao inicializar.
+- Resolução 1080p e 60 FPS solicitados; a taxa efetiva depende do console, do jogo, do driver e da rede.
+- Renderização OpenGL com preset Fast para reduzir o trabalho gráfico da GPU integrada.
+- Decodificação FFmpeg automática, permitindo que o driver Intel disponibilize aceleração por hardware quando compatível.
+- Retentativa em software caso a inicialização do decodificador acelerado falhe.
 - Recuperação por solicitação de quadro IDR após falha de FEC.
-- Bitrate sugerido em 1080p: 20 Mbps na rede local e 12 Mbps no acesso remoto. O usuário pode alterar o valor nas configurações.
-- Perfis e credenciais ficam isolados sob o nome de aplicativo PS; não reutilizam a pasta de configurações de outra instalação do Chiaki.
+- Bitrate sugerido: 20 Mbps na rede local e 12 Mbps no acesso remoto, ajustável nas configurações.
+- Configurações do aplicativo isoladas sob o nome PS.
 
 ## Rede
 
-O cliente usa a rota de rede configurada pelo Windows. Para jogar localmente, mantenha o PS4 e o notebook no mesmo roteador/sub-rede. Uma ligação Gigabit por adaptador USB-C/USB 3.x é a opção preferida; em Wi‑Fi, use 5 GHz, aproxime-se do roteador e evite VPN, repetidores congestionados e isolamento entre clientes. O Firewall do Windows deve permitir o PS nas redes privadas.
+Para jogar localmente, mantenha o PS4 e o notebook na mesma rede do roteador. Ethernet é preferível quando disponível; no Wi‑Fi, use 5 GHz, aproxime o notebook do roteador e evite VPN, repetidores congestionados e isolamento entre dispositivos. Permita o PS nas redes privadas do Firewall do Windows.
 
-O aplicativo não força uma placa de rede específica e não contorna regras do roteador. A qualidade real depende de latência, perda de pacotes, interferência e da configuração do PS4.
+O aplicativo usa a rota de rede do Windows e não força uma interface específica. A qualidade depende de latência, perda de pacotes, interferência e configuração do PS4.
 
 ## Compilação
 
-O workflow `.github/workflows/build-ps-windows.yml` compila o código-fonte upstream em um runner Windows x64, fixa a revisão upstream usada no build, aplica `.github/scripts/patch-ps-windows.py` e publica:
+O workflow `.github/workflows/build-ps-windows.yml` compila o cliente nativo em runner Windows x64 e publica:
 
 - `PS-Windows-x64-Setup.exe` — instalador.
 - `PS-Windows-x64-portable.zip` — versão portátil.
 
-O executável é nativo; não é um site empacotado. O fluxo de Remote Play, autenticação, descoberta e streaming vem do motor Chiaki-NG com a camada de interface PS.
+O aplicativo é nativo, não um site empacotado. A descoberta, autenticação e transmissão Remote Play usam o motor Chiaki-NG com a interface PS.
 
 ## Validação e limites
 
-O build automatizado verifica compilação e empacotamento, mas não substitui um teste real no Galaxy Book2 e no PS4 Pro. A seleção automática de decoder só usa aceleração por hardware quando o driver Intel disponibiliza um caminho compatível; em caso de falha na inicialização, o aplicativo tenta software. Artefatos verdes ou quadros corrompidos ainda precisam ser verificados no equipamento real.
+A compilação automatizada verifica compilação e empacotamento, mas não substitui um teste real no Samsung Book e no PS4 Pro. A decodificação automática só usa aceleração quando o driver oferece um caminho compatível; se a inicialização falhar, o aplicativo tenta decodificação por software.
 
-1080p/60 é um perfil solicitado, não uma garantia de que todo jogo ou condição de rede entregue 60 quadros por segundo. A estabilidade deve ser confirmada em uma sessão real.
+1080p/60 é um perfil solicitado, não uma garantia de desempenho constante em todos os jogos ou condições de rede. A estabilidade e a taxa real de quadros precisam ser verificadas durante uma sessão no notebook.
 
 ## Licença e créditos
 
-O núcleo Chiaki-NG é licenciado sob AGPL-3.0. O PS deve preservar avisos de copyright, fornecer o código-fonte correspondente das modificações distribuídas e manter os termos da licença. O projeto não é afiliado nem endossado pela Sony Interactive Entertainment.
+O núcleo Chiaki-NG é licenciado sob AGPL-3.0. A distribuição deve preservar os avisos de copyright e cumprir as condições da licença, incluindo disponibilizar o código-fonte correspondente das modificações distribuídas. O projeto não é afiliado nem endossado pela Sony Interactive Entertainment.
