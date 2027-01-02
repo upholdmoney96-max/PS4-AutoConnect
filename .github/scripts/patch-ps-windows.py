@@ -130,6 +130,116 @@ replace_once("lib/src/ffmpegdecoder.c",
              "\tAVPacket *packet = av_packet_alloc();\n\tpacket->data = buf;",
              "\tAVPacket *packet = av_packet_alloc();\n\tif(!packet)\n\t{\n\t\tCHIAKI_LOGE(decoder->log, \"Failed to allocate AVPacket\");\n\t\tchiaki_mutex_unlock(&decoder->mutex);\n\t\treturn false;\n\t}\n\tpacket->data = buf;")
 
+# Improve UDP burst tolerance without changing Takion's advertised flow-control
+# window. The OS socket buffer is best-effort and falls back to smaller sizes.
+replace_once("lib/src/takion.c",
+             "#define TAKION_A_RWND 0x19000",
+             """#define TAKION_A_RWND 0x19000
+#define TAKION_SOCKET_RCVBUF_TARGET (4 * 1024 * 1024)""")
+
+replace_once("lib/src/takion.c",
+             "#define TAKION_AV_VIDEO_REORDER_QUEUE_SIZE_EXP 6 // => 64 entries",
+             "#define TAKION_AV_VIDEO_REORDER_QUEUE_SIZE_EXP 7 // => 128 entries")
+replace_once("lib/src/takion.c",
+             "#define TAKION_AV_REORDER_TIMEOUT_US 16000 // ~1 frame at 60fps",
+             "#define TAKION_AV_REORDER_TIMEOUT_US 18000 // slightly over one 60fps frame for LAN/Wi-Fi jitter")
+
+replace_once("lib/src/takion.c",
+             """static ChiakiErrorCode takion_read_extra_sock_messages(ChiakiTakion *takion);
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect""",
+             """static ChiakiErrorCode takion_read_extra_sock_messages(ChiakiTakion *takion);
+
+static void takion_configure_socket_receive_buffer(ChiakiTakion *takion)
+{
+    static const int candidates[] = {
+        TAKION_SOCKET_RCVBUF_TARGET,
+        2 * 1024 * 1024,
+        1024 * 1024,
+        TAKION_A_RWND
+    };
+
+    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+        const int requested = candidates[i];
+        if (setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF,
+                       (const CHIAKI_SOCKET_BUF_TYPE)&requested,
+                       sizeof(requested)) == 0) {
+            CHIAKI_LOGI(takion->log,
+                        "Takion UDP receive buffer requested: %d bytes (advertised window remains %u bytes)",
+                        requested, (unsigned int)takion->a_rwnd);
+            return;
+        }
+    }
+
+    // Do not fail a stream solely because a platform refuses a larger buffer.
+    CHIAKI_LOGW(takion->log,
+                "Takion could not change SO_RCVBUF; keeping the operating system default");
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect""")
+
+old_rcv="""        const int rcvbuf_val = takion->a_rwnd;
+        int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+        if(r < 0)
+        {
+            CHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+            ret = CHIAKI_ERR_NETWORK;
+            goto error_sock;
+        }"""
+new_rcv="""        takion_configure_socket_receive_buffer(takion);
+        int r;"""
+if(s.split(old_rcv).length!==3) throw new Error("Expected exactly two socket receive-buffer blocks.");
+s=s.replace(old_rcv,new_rcv);
+
+replace_once("lib/src/takion.c",
+             """        uint8_t *resized_buf = realloc(buf, received_size);
+        if(!resized_buf)
+        {
+            free(buf);
+            continue;
+        }
+        takion_handle_packet(takion, resized_buf, received_size);""",
+             """        // The handler takes ownership of the full receive allocation. Its
+        // actual datagram length is carried separately, so shrinking this
+        // buffer with realloc() only added an allocation/copy per UDP packet.
+        takion_handle_packet(takion, buf, received_size);""")
+
+# Protect packet-loss accounting from concurrent reads by the congestion-control
+# worker; the old sequence counter updates were outside the shared mutex.
+replace_once("lib/src/packetstats.c",
+             """CHIAKI_EXPORT void chiaki_packet_stats_push_seq(ChiakiPacketStats *stats, ChiakiSeqNum16 seq_num)
+{
+	stats->seq_received++;
+	if(chiaki_seq_num_16_gt(seq_num, stats->seq_max))
+		stats->seq_max = seq_num;
+}""",
+             """CHIAKI_EXPORT void chiaki_packet_stats_push_seq(ChiakiPacketStats *stats, ChiakiSeqNum16 seq_num)
+{
+	chiaki_mutex_lock(&stats->mutex);
+	stats->seq_received++;
+	if(chiaki_seq_num_16_gt(seq_num, stats->seq_max))
+		stats->seq_max = seq_num;
+	chiaki_mutex_unlock(&stats->mutex);
+}""")
+
+# Avoid clearing the entire retained video assembly buffer on every frame.
+# Unit slots still get reset, all received/FEC data is written before use, and
+# the FFmpeg-required zero padding is restored at the actual end of each frame.
+replace_once("lib/src/frameprocessor.c",
+             "\tmemset(frame_processor->frame_buf, 0, frame_buf_size_required + CHIAKI_VIDEO_BUFFER_PADDING_SIZE);\n",
+             "")
+replace_once("lib/src/frameprocessor.c",
+             """	chiaki_stream_stats_frame(&frame_processor->stream_stats, (uint64_t)cur);
+
+	*frame = frame_processor->frame_buf;""",
+             """	// FFmpeg may read beyond the packet end; keep its required padding
+	// zeroed even though the larger assembly buffer is now reused without a
+	// full-frame memset.
+	memset(frame_processor->frame_buf + cur, 0, CHIAKI_VIDEO_BUFFER_PADDING_SIZE);
+	chiaki_stream_stats_frame(&frame_processor->stream_stats, (uint64_t)cur);
+
+	*frame = frame_processor->frame_buf;""")
+
 # Migrate older PS installations from the previous "auto" default to software.
 # Do not overwrite an explicit decoder choice made by the user.
 replace_once("gui/src/settings.cpp",
