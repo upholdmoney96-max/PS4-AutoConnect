@@ -1,3 +1,4 @@
+# Target notebook profile: Samsung Book, Intel Core i3-10110U, Intel UHD Graphics, 8 GB RAM.
 #!/usr/bin/env python3
 """Apply PS Windows branding and a Samsung Book i3-10110U performance profile to chiaki-ng.
 
