@@ -60,7 +60,7 @@ Pane {
                     font.bold: true
                 }
                 Label {
-                    text: "REMOTE PLAY  •  WINDOWS"
+                    text: "GALAXY BOOK2  •  WINDOWS"
                     color: "#8FA4C3"
                     font.family: "Segoe UI"
                     font.pixelSize: 10
@@ -173,7 +173,7 @@ Pane {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "O PS procura automaticamente consoles próximos. Selecione o seu para iniciar o Remote Play."
+                    text: "Perfil Galaxy Book2 (i3-1215U / Intel UHD): 1080p e 60 FPS solicitados, com decodificação de GPU automática quando disponível. O PS procura o console na rede local."
                     color: "#A9BBD4"
                     wrapMode: Text.WordWrap
                     font.family: "Segoe UI"
@@ -397,7 +397,7 @@ Pane {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "Ligue o PS4 e conecte o notebook e o console ao mesmo roteador. O PS vai localizar o console automaticamente pela rede local."
+                    text: "Ligue o PS4 e conecte os dois ao mesmo roteador. Prefira Wi‑Fi de 5 GHz ou adaptador Gigabit; permita o PS nas redes privadas do Firewall do Windows e desative VPN/isolamento de clientes."
                     color: "#91A5C0"
                     font.family: "Segoe UI"
                     font.pixelSize: 11

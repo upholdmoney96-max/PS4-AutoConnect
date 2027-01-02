@@ -1,10 +1,11 @@
-name: Build PS Windows x64
+name: Build PS Windows x64 — Galaxy Book2 profile
 
 on:
   workflow_dispatch:
   push:
     branches:
       - ps-windows-x64
+      - ps-windows-galaxybook2
     paths:
       - ".github/workflows/build-ps-windows.yml"
       - ".github/scripts/patch-ps-windows.py"
@@ -151,7 +152,7 @@ jobs:
       - name: Upload PS Windows x64 artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: PS-Windows-x64
+          name: PS-Windows-x64-GalaxyBook2
           path: |
             chiaki-ng/PS-Windows-x64-Setup.exe
             chiaki-ng/PS-Windows-x64-portable.zip

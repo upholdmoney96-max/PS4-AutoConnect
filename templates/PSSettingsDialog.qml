@@ -20,11 +20,21 @@ DialogView {
     property int activeBitrate: remoteMode ? Chiaki.settings.bitrateRemotePS4 : Chiaki.settings.bitrateLocalPS4
 
     function defaultBitrateMbps() {
+        // Keep WAN use conservative; on the home LAN the Galaxy Book2 can
+        // request a higher 1080p profile when the network allows it.
+        if (remoteMode) {
+            switch (activeResolution) {
+            case 1: return 2;
+            case 2: return 4;
+            case 3: return 8;
+            default: return 12;
+            }
+        }
         switch (activeResolution) {
         case 1: return 2;
         case 2: return 6;
         case 3: return 10;
-        default: return 15;
+        default: return 20;
         }
     }
 
@@ -69,7 +79,7 @@ DialogView {
         for (var i = 2; i < values.length; ++i) {
             var value = values[i];
             if (value === "d3d11va")
-                labels.push("D3D11VA • Intel / Windows");
+                labels.push("D3D11VA • Intel UHD • Windows");
             else
                 labels.push(value.toUpperCase());
         }
@@ -127,7 +137,7 @@ DialogView {
                     font.bold: true
                 }
                 Label {
-                    text: "Configurações próprias do PS Remote Play"
+                    text: "Perfil ajustado para Galaxy Book2 • Intel UHD • 1080p/60"
                     color: "#8EA4C3"
                     font.family: "Segoe UI"
                     font.pixelSize: 11
@@ -275,7 +285,9 @@ DialogView {
 
                             Label {
                                 Layout.fillWidth: true
-                                text: "Mais bitrate pode melhorar detalhes e reduzir blocos de compressão, mas exige mais estabilidade da rede."
+                                text: dialog.remoteMode
+                                      ? "No acesso remoto, o padrão de 1080p é 12 Mbps para reduzir oscilações. Aumente somente se a conexão estiver estável."
+                                      : "Na rede local, o padrão de 1080p é 20 Mbps. Use cabo Gigabit ou Wi‑Fi de 5 GHz; reduza o valor se houver perda de pacotes."
                                 color: "#8FA5C3"
                                 wrapMode: Text.WordWrap
                                 font.family: "Segoe UI"
@@ -338,8 +350,10 @@ DialogView {
                             Label {
                                 Layout.fillWidth: true
                                 text: Chiaki.settings.decoder === "none" || Chiaki.settings.decoder === ""
-                                      ? "Modo software: prioriza compatibilidade e evita a transferência de quadros da GPU, mas usa mais CPU."
-                                      : "Modo acelerado: pode reduzir a carga do processador. Se surgirem artefatos, volte ao modo software."
+                                      ? "Modo software: prioriza compatibilidade, mas usa mais CPU. Use-o se o driver apresentar quadros verdes ou corrompidos."
+                                      : Chiaki.settings.decoder === "auto"
+                                        ? "Modo automático: usa um decoder de GPU compatível quando o driver disponibiliza. Se ele não iniciar, o PS tenta software automaticamente."
+                                        : "Modo acelerado: reduz a carga da CPU. Se surgirem artefatos, selecione Software • compatibilidade."
                                 color: "#8FA5C3"
                                 wrapMode: Text.WordWrap
                                 font.family: "Segoe UI"

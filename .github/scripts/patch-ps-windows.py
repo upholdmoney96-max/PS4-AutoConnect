@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the PS Windows Edition branding and conservative defaults to chiaki-ng.
+"""Apply PS Windows branding and a Galaxy Book2 performance profile to chiaki-ng.
 
 The upstream source is pinned by the build workflow. The patch is intentionally
 fail-fast: a changed upstream anchor stops the build rather than silently
@@ -52,9 +52,9 @@ replace_once("scripts/deploy-windows-msys2.sh",
              '"$msys_prefix/mingw64/bin"',
              '"$msys_prefix/bin"')
 
-# The HD Graphics 4600 generation is not a safe Vulkan-first target.
-# OpenGL is an officially supported renderer in chiaki-ng and is our
-# compatibility-first default; users can change it later in Settings.
+# The Galaxy Book2's 12th-gen Intel UHD graphics supports modern OpenGL.
+# Keep the OpenGL backend as a predictable compatibility baseline while
+# using the Fast preset to reduce render overhead at 1080p60.
 replace_once("gui/src/settings.cpp",
              'static const RenderBackend render_backend_default = RenderBackend::Vulkan;',
              'static const RenderBackend render_backend_default = RenderBackend::OpenGL;')
@@ -71,13 +71,9 @@ replace_once("gui/src/settings.cpp",
              'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_720p;',
              'static const ChiakiVideoResolutionPreset resolution_default_ps4 = CHIAKI_VIDEO_RESOLUTION_PRESET_1080p;')
 
-# The Intel HD Graphics 4600 in the target notebook can expose D3D11VA, but
-# its legacy driver path may produce green/corrupted H.264 frames during the
-# hardware-frame transfer to the renderer. Prefer FFmpeg software decoding for
-# a clean, predictable baseline; hardware decoders remain selectable in Settings.
-replace_once("gui/src/settings.cpp",
-             'return settings.value("settings/hw_decoder", "auto").toString();',
-             'return settings.value("settings/hw_decoder", "none").toString();')
+# The Galaxy Book2's Intel UHD graphics is a modern Quick Sync-capable device.
+# Keep FFmpeg's automatic decoder selection as the default. If a hardware
+# decoder cannot initialize, qmlbackend.cpp retries the session in software.
 
 # Preserve FFmpeg's upstream threading strategy. The forced slice-thread path
 # is disabled after connection instability on the target Intel HD 4600 notebook.
@@ -130,14 +126,13 @@ replace_once("lib/src/ffmpegdecoder.c",
              "\tAVPacket *packet = av_packet_alloc();\n\tpacket->data = buf;",
              "\tAVPacket *packet = av_packet_alloc();\n\tif(!packet)\n\t{\n\t\tCHIAKI_LOGE(decoder->log, \"Failed to allocate AVPacket\");\n\t\tchiaki_mutex_unlock(&decoder->mutex);\n\t\treturn false;\n\t}\n\tpacket->data = buf;")
 
-# Migrate older PS installations from the previous "auto" default to software.
-# Do not overwrite an explicit decoder choice made by the user.
+# Ensure new PS profiles use automatic GPU decoding unless the user has
+# explicitly selected a decoder before. Preserve a manual software selection.
 replace_once("gui/src/settings.cpp",
              "MigrateSettings(&settings);",
              """MigrateSettings(&settings);
-    if (!settings.contains("settings/hw_decoder") ||
-        settings.value("settings/hw_decoder").toString() == "auto")
-        settings.setValue("settings/hw_decoder", "none");""")
+    if (!settings.contains("settings/hw_decoder"))
+        settings.setValue("settings/hw_decoder", "auto");""")
 
 # Recover cleanly after packet/FEC loss on the stream. The upstream 1.10.1
 # receiver can request a fresh IDR frame instead of leaving damaged macroblocks
@@ -442,4 +437,4 @@ if not settings_source.is_file():
     raise SystemExit("PS settings dialog template is missing")
 copyfile(settings_source, ROOT / "gui/src/qml/SettingsDialog.qml")
 
-print("PS Windows patch applied: PS interface, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast defaults.")
+print("PS Windows patch applied: Galaxy Book2 profile, LAN discovery, no pairing-PIN UI, automatic PSN registration, OpenGL/Fast rendering, automatic hardware decode with software fallback.")
