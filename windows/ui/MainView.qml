@@ -60,7 +60,7 @@ Pane {
                     font.bold: true
                 }
                 Label {
-                    text: "GALAXY BOOK2  •  WINDOWS"
+                    text: "SAMSUNG BOOK  •  WINDOWS"
                     color: "#8FA4C3"
                     font.family: "Segoe UI"
                     font.pixelSize: 10
@@ -173,7 +173,7 @@ Pane {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "Perfil Galaxy Book2 (i3-1215U / Intel UHD): 1080p e 60 FPS solicitados, com decodificação de GPU automática quando disponível. O PS procura o console na rede local."
+                    text: "Perfil Samsung Book (i3-10110U / Intel UHD): 1080p e 60 FPS solicitados, com decodificação automática e uso de aceleração Intel quando disponível. O PS procura o console na rede local."
                     color: "#A9BBD4"
                     wrapMode: Text.WordWrap
                     font.family: "Segoe UI"
