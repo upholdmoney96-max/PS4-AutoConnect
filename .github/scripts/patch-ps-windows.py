@@ -178,27 +178,27 @@ static void takion_configure_socket_receive_buffer(ChiakiTakion *takion)
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect""")
 
-old_rcv="""        const int rcvbuf_val = takion->a_rwnd;
-        int r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
-        if(r < 0)
-        {
-            CHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
-            ret = CHIAKI_ERR_NETWORK;
-            goto error_sock;
-        }"""
+old_rcv="""\t\tconst int rcvbuf_val = takion->a_rwnd;
+\t\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+\t\tif(r < 0)
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\t\t\tret = CHIAKI_ERR_NETWORK;
+\t\t\tgoto error_sock;
+\t\t}"""
 new_rcv="""        takion_configure_socket_receive_buffer(takion);
         int r;"""
 if(s.split(old_rcv).length!==3) throw new Error("Expected exactly two socket receive-buffer blocks.");
 s=s.replace(old_rcv,new_rcv);
 
 replace_once("lib/src/takion.c",
-             """        uint8_t *resized_buf = realloc(buf, received_size);
-        if(!resized_buf)
-        {
-            free(buf);
-            continue;
-        }
-        takion_handle_packet(takion, resized_buf, received_size);""",
+             """\t\tuint8_t *resized_buf = realloc(buf, received_size);
+\t\tif(!resized_buf)
+\t\t{
+\t\t\tfree(buf);
+\t\t\tcontinue;
+\t\t}
+\t\ttakion_handle_packet(takion, resized_buf, received_size);""",
              """        // The handler takes ownership of the full receive allocation. Its
         // actual datagram length is carried separately, so shrinking this
         // buffer with realloc() only added an allocation/copy per UDP packet.
