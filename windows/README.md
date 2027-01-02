@@ -1,10 +1,10 @@
 # PS para Windows — Samsung Book (Intel Core i3-10110U)
 
-Esta edição nativa do PS é compilada a partir do cliente Chiaki-NG (C/C++ e Qt). O perfil foi ajustado para as especificações confirmadas do notebook: **Intel Core i3-10110U, Intel UHD Graphics integrada, 8 GB de RAM e Windows 64 bits**.
+Esta edição nativa do PS é compilada a partir do cliente Chiaki-NG (C/C++ e Qt). O perfil foi ajustado para as especificações confirmadas do notebook: **Intel Core i3-10110U, Intel UHD Graphics integrada, 8 GB de RAM e Windows 11 Home Single Language 64 bits, versão 26H2 (compilação 26300.10251)**.
 
 ## Perfil aplicado
 
-- Windows x64.
+- Sistema-alvo: Windows 11 Home Single Language 26H2, x64. A edição Single Language não requer binário separado.
 - PS4 Pro em rede local como cenário principal.
 - H.264 para PS4.
 - Resolução 1080p e 60 FPS solicitados; a taxa efetiva depende do console, do jogo, do driver e da rede.
@@ -32,7 +32,7 @@ O aplicativo é nativo, não um site empacotado. A descoberta, autenticação e 
 
 ## Validação e limites
 
-A compilação automatizada verifica compilação e empacotamento, mas não substitui um teste real no Samsung Book e no PS4 Pro. A decodificação automática só usa aceleração quando o driver oferece um caminho compatível; se a inicialização falhar, o aplicativo tenta decodificação por software.
+A compilação automatizada verifica compilação e empacotamento, mas não substitui um teste real no Samsung Book com Windows 11 26H2 e no PS4 Pro. A decodificação automática só usa aceleração quando o driver oferece um caminho compatível; se a inicialização falhar, o aplicativo tenta decodificação por software.
 
 1080p/60 é um perfil solicitado, não uma garantia de desempenho constante em todos os jogos ou condições de rede. A estabilidade e a taxa real de quadros precisam ser verificadas durante uma sessão no notebook.
 
