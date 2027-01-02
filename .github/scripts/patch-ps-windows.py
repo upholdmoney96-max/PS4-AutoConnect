@@ -180,52 +180,52 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_takion_connect""")
 
 # Patch the borrowed PSN socket and the locally-created UDP socket separately.
 replace_once("lib/src/takion.c",
-             """\\t\\terr = takion_read_extra_sock_messages(takion);
-\\t\\tif(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_TIMEOUT)
-\\t\\t{
-\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion had problem reading extra messages from socket using PSN Connection with error: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
-\\t\\t\\tgoto error_sock;
-\\t\\t}
-\\t\\tconst int rcvbuf_val = takion->a_rwnd;
-\\t\\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
-\\t\\tif(r < 0)
-\\t\\t{
-\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
-\\t\\t\\tret = CHIAKI_ERR_NETWORK;
-\\t\\t\\tgoto error_sock;
-\\t\\t}""",
-             """\\t\\terr = takion_read_extra_sock_messages(takion);
-\\t\\tif(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_TIMEOUT)
-\\t\\t{
-\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion had problem reading extra messages from socket using PSN Connection with error: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
-\\t\\t\\tgoto error_sock;
-\\t\\t}
-\\t\\ttakion_configure_socket_receive_buffer(takion);
-\\t\\tint r;""")
+             """\t\terr = takion_read_extra_sock_messages(takion);
+\t\tif(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_TIMEOUT)
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion had problem reading extra messages from socket using PSN Connection with error: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\t\t\tgoto error_sock;
+\t\t}
+\t\tconst int rcvbuf_val = takion->a_rwnd;
+\t\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+\t\tif(r < 0)
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\t\t\tret = CHIAKI_ERR_NETWORK;
+\t\t\tgoto error_sock;
+\t\t}""",
+             """\t\terr = takion_read_extra_sock_messages(takion);
+\t\tif(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_TIMEOUT)
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion had problem reading extra messages from socket using PSN Connection with error: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\t\t\tgoto error_sock;
+\t\t}
+\t\ttakion_configure_socket_receive_buffer(takion);
+\t\tint r;""")
 
 replace_once("lib/src/takion.c",
-             """\\t\\tif(CHIAKI_SOCKET_IS_INVALID(takion->sock))
-\\t\\t{
-\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion failed to create socket");
-\\t\\t\\tret = CHIAKI_ERR_NETWORK;
-\\t\\t\\tgoto error_pipe;
-\\t\\t}
-\\t\\tconst int rcvbuf_val = takion->a_rwnd;
-\\t\\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
-\\t\\tif(r < 0)
-\\t\\t{
-\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
-\\t\\t\\tret = CHIAKI_ERR_NETWORK;
-\\t\\t\\tgoto error_sock;
-\\t\\t}""",
-             """\\t\\tif(CHIAKI_SOCKET_IS_INVALID(takion->sock))
-\\t\\t{
-\\t\\t\\tCHIAKI_LOGE(takion->log, "Takion failed to create socket");
-\\t\\t\\tret = CHIAKI_ERR_NETWORK;
-\\t\\t\\tgoto error_pipe;
-\\t\\t}
-\\t\\ttakion_configure_socket_receive_buffer(takion);
-\\t\\tint r;""")
+             """\t\tif(CHIAKI_SOCKET_IS_INVALID(takion->sock))
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion failed to create socket");
+\t\t\tret = CHIAKI_ERR_NETWORK;
+\t\t\tgoto error_pipe;
+\t\t}
+\t\tconst int rcvbuf_val = takion->a_rwnd;
+\t\tint r = setsockopt(takion->sock, SOL_SOCKET, SO_RCVBUF, (const CHIAKI_SOCKET_BUF_TYPE)&rcvbuf_val, sizeof(rcvbuf_val));
+\t\tif(r < 0)
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion failed to setsockopt SO_RCVBUF: " CHIAKI_SOCKET_ERROR_FMT, CHIAKI_SOCKET_ERROR_VALUE);
+\t\t\tret = CHIAKI_ERR_NETWORK;
+\t\t\tgoto error_sock;
+\t\t}""",
+             """\t\tif(CHIAKI_SOCKET_IS_INVALID(takion->sock))
+\t\t{
+\t\t\tCHIAKI_LOGE(takion->log, "Takion failed to create socket");
+\t\t\tret = CHIAKI_ERR_NETWORK;
+\t\t\tgoto error_pipe;
+\t\t}
+\t\ttakion_configure_socket_receive_buffer(takion);
+\t\tint r;""")
 
 # Avoid a realloc/copy for every received UDP datagram. The handler owns the
 # allocation and carries the actual received length separately.
